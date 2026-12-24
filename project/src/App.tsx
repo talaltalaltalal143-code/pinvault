@@ -299,6 +299,7 @@ export default function App() {
       <I18nContext.Provider value={i18n}>
         <ActivationScreen
           prefillKey={readLicenseParam()}
+          onToggleLang={toggleLang}
           onActivated={async () => {
             const rec = await getLicense();
             setLicense(rec || null);
