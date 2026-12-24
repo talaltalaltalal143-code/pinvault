@@ -1,8 +1,13 @@
 import type { LicenseRecord } from './types';
 import { getLicense, removeLicense, setLicense } from './db';
 
-export const VALID_KEYS = ['PV-2026-A8K3', 'PV-DEMO-2026'];
-const TOKEN_PREFIX = 'PV-TX-';
+export const VALID_KEYS = [
+  'KT-2026-A8K3',
+  'KT-DEMO-2026',
+  'PV-2026-A8K3',
+  'PV-DEMO-2026',
+];
+const TOKEN_PREFIXES = ['KT-TX-', 'PV-TX-'];
 
 export function normalizeKey(input: string): string {
   return input.trim().toUpperCase().replace(/\s+/g, '');
@@ -13,7 +18,8 @@ export function isValidKey(key: string): boolean {
 }
 
 export function isTransferToken(key: string): boolean {
-  return normalizeKey(key).startsWith(TOKEN_PREFIX);
+  const norm = normalizeKey(key);
+  return TOKEN_PREFIXES.some((prefix) => norm.startsWith(prefix));
 }
 
 // Deterministic device fingerprint: screen + hardware + timezone + UA hash.
@@ -77,7 +83,7 @@ export async function deactivateAndMintToken(): Promise<string> {
   const fp = await deviceFingerprint();
   const seed = `${lic?.key || 'UNKNOWN'}|${fp}|${Date.now()}`;
   const hex = await sha256Hex(seed);
-  const token = `${TOKEN_PREFIX}${hex.slice(0, 6).toUpperCase()}-${hex
+  const token = `KT-TX-${hex.slice(0, 6).toUpperCase()}-${hex
     .slice(6, 12)
     .toUpperCase()}-${hex.slice(12, 18).toUpperCase()}`;
   await removeLicense();
