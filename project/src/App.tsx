@@ -1,0 +1,546 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Category, LicenseRecord, SavedItem } from '@/lib/types';
+import { MAX_FILE_BYTES } from '@/lib/types';
+import { I18nContext, tr, type Lang } from '@/lib/i18n';
+import {
+  DEFAULT_CATEGORIES,
+  addCustomCategory,
+  deleteItem,
+  getCategories,
+  getLicense,
+  getSettings,
+  listItems,
+  putItem,
+  saveSettings,
+} from '@/lib/db';
+import { activateWithKey, checkLicense, isTransferToken, isValidKey, normalizeKey } from '@/lib/license';
+import { autoCategorize, categoryDisplayName, extract, thumbnailForUrl } from '@/lib/extract';
+import {
+  clearShareTargetParams,
+  listenForInstallPrompt,
+  readClipboardSafe,
+  readLicenseParam,
+  readShareTargetParams,
+} from '@/lib/media';
+import ActivationScreen from '@/components/ActivationScreen';
+import EulaModal from '@/components/EulaModal';
+import CategoryGrid, { NewCategoryModal } from '@/components/CategoryGrid';
+import ItemCard from '@/components/ItemCard';
+import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
+import ClipboardPopup from '@/components/ClipboardPopup';
+import SettingsScreen from '@/components/SettingsScreen';
+import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
+
+type Screen = 'home' | 'category' | 'settings';
+type Boot = 'loading' | 'activation' | 'eula' | 'ready';
+
+export default function App() {
+  const [boot, setBoot] = useState<Boot>('loading');
+  const [lang, setLang] = useState<Lang>('en');
+  const [license, setLicense] = useState<LicenseRecord | null>(null);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const [items, setItems] = useState<SavedItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [query, setQuery] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [addPrefill, setAddPrefill] = useState<string>('');
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [clipboardText, setClipboardText] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
+  const [quotaError, setQuotaError] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
+  );
+  const [pinPrompt, setPinPrompt] = useState<{ categoryId: string } | null>(null);
+  const [unlocked, setUnlocked] = useState<string[]>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('pv-unlocked') || '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+
+  const dir: 'ltr' | 'rtl' = lang === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: string) => tr(lang, key), [lang]);
+  const i18n = useMemo(() => ({ lang, dir, t }), [lang, dir, t]);
+
+  const reloadItems = useCallback(async () => {
+    const [rows, cats] = await Promise.all([listItems(), getCategories()]);
+    setItems(rows);
+    setCategories(cats);
+  }, []);
+
+  // Boot: license param activation → license check → EULA → ready.
+  useEffect(() => {
+    listenForInstallPrompt();
+    (async () => {
+      const settings = await getSettings();
+      setLang(settings.lang);
+
+      const urlKey = readLicenseParam();
+      if (urlKey && (isValidKey(urlKey) || isTransferToken(urlKey))) {
+        const rec = await activateWithKey(urlKey);
+        setLicense(rec);
+        clearShareTargetParams();
+      } else {
+        const rec = await checkLicense();
+        setLicense(rec);
+      }
+
+      const lic = await getLicense();
+      if (!lic) {
+        setBoot('activation');
+        return;
+      }
+      const fresh = await getSettings();
+      if (!fresh.eulaAccepted) {
+        setBoot('eula');
+        return;
+      }
+      await reloadItems();
+      setBoot('ready');
+    })().catch(() => setBoot('activation'));
+  }, [reloadItems]);
+
+  // Clipboard capture on open (once per session, graceful fallback).
+  useEffect(() => {
+    if (boot !== 'ready') return;
+    const shareTarget = readShareTargetParams();
+    if (shareTarget) {
+      const combined = [shareTarget.title, shareTarget.text, shareTarget.url].filter(Boolean).join(' ');
+      setAddPrefill(combined);
+      setShowAdd(true);
+      clearShareTargetParams();
+      return;
+    }
+    if (sessionStorage.getItem('pv-clip-asked')) return;
+    sessionStorage.setItem('pv-clip-asked', '1');
+    const timer = setTimeout(async () => {
+      const clip = await readClipboardSafe();
+      if (clip && (extract(clip).url || extract(clip).mapUrl)) {
+        setClipboardText(clip);
+      }
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [boot]);
+
+  const acceptEula = async () => {
+    const s = await getSettings();
+    await saveSettings({ ...s, eulaAccepted: true });
+    await reloadItems();
+    setBoot('ready');
+  };
+
+  const toggleLang = async () => {
+    const next: Lang = lang === 'en' ? 'ar' : 'en';
+    setLang(next);
+    const s = await getSettings();
+    await saveSettings({ ...s, lang: next });
+    document.documentElement.lang = next;
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+  }, [lang, dir]);
+
+  const handleSave = (draft: ItemDraft) => {
+    const parsed = extract(draft.text);
+    const item: SavedItem = {
+      id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      categoryId: draft.categoryId,
+      type: draft.type,
+      title: draft.title || parsed.titleGuess || draft.text.slice(0, 60),
+      url: parsed.url,
+      caption: draft.text.replace(/https?:\/\/\S+/g, '').trim() || undefined,
+      phones: parsed.phones,
+      whatsapp: parsed.whatsapp,
+      mapUrl: parsed.mapUrl,
+      createdAt: Date.now(),
+    };
+    if (draft.file) {
+      if (draft.file.size > MAX_FILE_BYTES) {
+        setToast(tr(lang, 'fileTooLarge'));
+        setTimeout(() => setToast(''), 5000);
+        return;
+      }
+      item.fileBlob = draft.file;
+      item.fileName = draft.file.name;
+      item.fileType = draft.file.type;
+      if (draft.file.type.startsWith('image/')) item.thumbBlob = draft.file;
+    }
+    if (draft.audioBlob) item.audioBlob = draft.audioBlob;
+    if (item.url && !item.thumbBlob) item.thumbUrl = thumbnailForUrl(item.url);
+
+    // Instant UI update first — IndexedDB write continues in the background.
+    setItems((prev) => [item, ...prev]);
+    setShowAdd(false);
+    setAddPrefill('');
+    setToast(tr(lang, 'saved'));
+    setTimeout(() => setToast(''), 2000);
+
+    putItem(item).catch((e: unknown) => {
+      const err = e as { name?: string };
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      if (err?.name === 'QuotaExceededError') {
+        setQuotaError(true);
+      } else {
+        setToast('⚠️ ' + tr(lang, 'saveFailed'));
+        setTimeout(() => setToast(''), 3000);
+      }
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    const snapshot = items;
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    deleteItem(id).catch(() => setItems(snapshot));
+  };
+
+  const sharePack = async (cat: Category) => {
+    const catItems = items.filter((i) => i.categoryId === cat.id);
+    const pack = {
+      app: 'pinvault-pack',
+      version: 1,
+      category: { nameEn: cat.nameEn, nameAr: cat.nameAr, icon: cat.icon },
+      items: catItems.map((i) => ({
+        title: i.title,
+        url: i.url,
+        caption: i.caption,
+        phones: i.phones,
+        mapUrl: i.mapUrl,
+        createdAt: i.createdAt,
+      })),
+    };
+    const payload = JSON.stringify(pack, null, 2);
+    const name = lang === 'ar' ? cat.nameAr : cat.nameEn;
+    try {
+      if (navigator.canShare?.({ files: [new File([payload], 'x.json', { type: 'application/json' })] })) {
+        const file = new File([payload], `${name.replace(/\s+/g, '-')}.pinvault.json`, { type: 'application/json' });
+        await navigator.share({ files: [file], title: `PinVault — ${name}` });
+        return;
+      }
+      await navigator.share?.({ title: `PinVault — ${name}`, text: payload });
+    } catch {
+      // Fall back to download if sharing was cancelled or unsupported.
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name.replace(/\s+/g, '-')}.pinvault.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const toggleTheme = async () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
+    localStorage.setItem('pv-theme', next);
+    const s = await getSettings();
+    await saveSettings({ ...s, theme: next });
+  };
+
+  useEffect(() => {
+    const saved = localStorage.getItem('pv-theme');
+    if (saved === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  }, []);
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return items;
+    const q = query.toLowerCase();
+    return items.filter(
+      (i) =>
+        i.title?.toLowerCase().includes(q) ||
+        i.caption?.toLowerCase().includes(q) ||
+        i.url?.toLowerCase().includes(q) ||
+        i.phones.some((p) => p.includes(q))
+    );
+  }, [items, query]);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const i of items) map[i.categoryId] = (map[i.categoryId] || 0) + 1;
+    return map;
+  }, [items]);
+
+  const openCat = categories.find((c) => c.id === openCategoryId);
+
+  const openCategory = (id: string) => {
+    const cat = categories.find((c) => c.id === id);
+    if (cat?.pinHash && !unlocked.includes(id)) {
+      setPinPrompt({ categoryId: id });
+      return;
+    }
+    setOpenCategoryId(id);
+    setScreen('category');
+  };
+
+  const unlockCategory = (id: string) => {
+    const next = [...unlocked, id];
+    setUnlocked(next);
+    sessionStorage.setItem('pv-unlocked', JSON.stringify(next));
+    setPinPrompt(null);
+    setOpenCategoryId(id);
+    setScreen('category');
+  };
+
+  if (boot === 'loading') {
+    return <div className="min-h-dvh bg-app" />;
+  }
+
+  if (boot === 'activation') {
+    return (
+      <I18nContext.Provider value={i18n}>
+        <ActivationScreen
+          prefillKey={readLicenseParam()}
+          onActivated={async () => {
+            const rec = await getLicense();
+            setLicense(rec || null);
+            const s = await getSettings();
+            if (s.eulaAccepted) {
+              await reloadItems();
+              setBoot('ready');
+            } else {
+              setBoot('eula');
+            }
+          }}
+        />
+      </I18nContext.Provider>
+    );
+  }
+
+  if (boot === 'eula') {
+    return (
+      <I18nContext.Provider value={i18n}>
+        <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
+          <EulaModal onAccept={acceptEula} />
+        </div>
+      </I18nContext.Provider>
+    );
+  }
+
+  return (
+    <I18nContext.Provider value={i18n}>
+      <div className="min-h-dvh bg-app">
+        {screen === 'settings' && license && (
+          <SettingsScreen
+            license={license}
+            onBack={() => setScreen('home')}
+            onLanguageChange={toggleLang}
+            onDeactivated={() => setBoot('activation')}
+            onRepair={reloadItems}
+            onRestore={reloadItems}
+          />
+        )}
+
+        {screen !== 'settings' && (
+          <>
+            <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-base shadow-sm shadow-blue-200">
+                  📌
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
+                  <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+                </div>
+                <button
+                  onClick={toggleLang}
+                  className="rounded-full bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-md active:scale-95 transition-transform"
+                >
+                  {lang === 'en' ? 'عربي' : 'EN'}
+                </button>
+                <button
+                  onClick={toggleTheme}
+                  className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm active:scale-95 transition-transform"
+                  title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                >
+                  {theme === 'dark' ? '☀️' : '🌙'}
+                </button>
+                <button
+                  onClick={() => setScreen('settings')}
+                  className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm"
+                >
+                  ⚙️
+                </button>
+              </div>
+
+              <div className="mt-2.5 flex items-center gap-2">
+                <div className="relative flex-1">
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={tr(lang, 'searchPlaceholder')}
+                    className="w-full rounded-2xl bg-card border-2 border-line py-2.5 ps-10 pe-9 text-[13px] text-main placeholder:text-faint outline-none focus:border-sky-500 transition-colors"
+                  />
+                  <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-faint text-sm">🔍</span>
+                  {query && (
+                    <button
+                      onClick={() => setQuery('')}
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <VoiceSearchMic onResult={setQuery} />
+              </div>
+            </header>
+
+            <main className="mx-auto max-w-md space-y-3.5 p-3.5 pb-24">
+              {screen === 'home' && (
+                <>
+                  <SpeakerGuideButton />
+                  <InstallBanner />
+
+                  {query.trim() ? (
+                    <div className="space-y-2.5">
+                      <p className="text-xs text-faint">{filtered.length} {tr(lang, 'items')}</p>
+                      {filtered.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-faint">{tr(lang, 'noResults')}</p>
+                      ) : (
+                        filtered.map((item) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            category={categories.find((c) => c.id === item.categoryId)}
+                            onDelete={handleDelete}
+                          />
+                        ))
+                      )}
+                    </div>
+                  ) : (
+                    <CategoryGrid
+                      categories={categories}
+                      counts={counts}
+                      onOpen={openCategory}
+                      onSharePack={sharePack}
+                      onAddCustom={() => setShowNewCat(true)}
+                    />
+                  )}
+                </>
+              )}
+
+              {screen === 'category' && openCat && (
+                <div className="space-y-3">
+                  <button
+                    onClick={() => {
+                      setScreen('home');
+                      setOpenCategoryId(null);
+                      setQuery('');
+                    }}
+                    className="rounded-xl bg-soft2 px-3 py-2 text-[13px] font-semibold text-main"
+                  >
+                    ‹ {tr(lang, 'back')}
+                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-2xl">{openCat.icon}</span>
+                    <h2 className="text-base font-bold text-main">{categoryDisplayName(openCat, lang)}</h2>
+                    <span className="text-xs text-faint">{counts[openCat.id] || 0} {tr(lang, 'items')}</span>
+                  </div>
+                  {items.filter((i) => i.categoryId === openCat.id).length === 0 ? (
+                    <p className="py-8 text-center text-sm text-faint">{tr(lang, 'emptyVault')}</p>
+                  ) : (
+                    items
+                      .filter((i) => i.categoryId === openCat.id)
+                      .map((item) => <ItemCard key={item.id} item={item} category={openCat} onDelete={handleDelete} />)
+                  )}
+                </div>
+              )}
+            </main>
+
+            <button
+              onClick={() => {
+                setAddPrefill('');
+                setShowAdd(true);
+              }}
+              className="btn-gold fixed bottom-5 end-4 z-30 flex h-14 w-14 items-center justify-center rounded-full text-2xl font-light shadow-xl"
+              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              ＋
+            </button>
+          </>
+        )}
+
+        {showAdd && (
+          <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
+            <AddItemModal
+              categories={categories}
+              defaultCategoryId={openCategoryId || undefined}
+              initialText={addPrefill || undefined}
+              onClose={() => {
+                setShowAdd(false);
+                setAddPrefill('');
+              }}
+              onSave={handleSave}
+            />
+          </div>
+        )}
+
+        {showNewCat && (
+          <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
+            <NewCategoryModal
+              onClose={() => setShowNewCat(false)}
+              onCreate={async (cat) => {
+                await addCustomCategory(cat);
+                await reloadItems();
+                setShowNewCat(false);
+              }}
+            />
+          </div>
+        )}
+
+        {pinPrompt && (
+          <PinGateModal
+            categoryId={pinPrompt.categoryId}
+            onUnlock={unlockCategory}
+            onClose={() => setPinPrompt(null)}
+          />
+        )}
+
+        {clipboardText && (
+          <div className="fixed inset-0 z-[9999]">
+            <ClipboardPopup
+              text={clipboardText}
+              onSave={() => {
+                setAddPrefill(clipboardText);
+                setClipboardText(null);
+                setShowAdd(true);
+              }}
+              onDismiss={() => setClipboardText(null)}
+            />
+          </div>
+        )}
+
+        {toast && (
+          <div className="fixed inset-x-0 top-20 z-50 flex justify-center px-6">
+            <div className="rounded-2xl bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-xl animate-slide-up">
+              {toast}
+            </div>
+          </div>
+        )}
+
+        {quotaError && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-app px-6">
+            <div className="max-w-sm rounded-3xl bg-card border border-red-500/30 p-6 text-center shadow-xl">
+              <span className="text-4xl">📵</span>
+              <p className="mt-3 text-sm text-body leading-relaxed">{tr(lang, 'quotaExceeded')}</p>
+              <button
+                onClick={() => setQuotaError(false)}
+                className="btn-gold mt-5 w-full rounded-2xl py-3 text-sm font-bold"
+              >
+                {tr(lang, 'back')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </I18nContext.Provider>
+  );
+}
