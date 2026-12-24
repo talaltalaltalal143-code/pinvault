@@ -5,7 +5,7 @@ export type Lang = 'en' | 'ar';
 type Dict = Record<string, { en: string; ar: string }>;
 
 export const dict: Dict = {
-  appName: { en: 'PinVault', ar: 'بين فولت' },
+  appName: { en: 'KeepTavo', ar: 'كيب تافو' },
   tagline: { en: 'Your smart index — offline & ad-free', ar: 'فهرسك الذكي — بدون إنترنت وبدون إعلانات' },
   // Activation
   activate: { en: 'Activate PinVault', ar: 'تنشيط بين فولت' },
