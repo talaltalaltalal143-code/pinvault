@@ -8,7 +8,7 @@ export const dict: Dict = {
   appName: { en: 'KeepTavo', ar: 'كيب تافو' },
   tagline: { en: 'Your smart index — offline & ad-free', ar: 'فهرسك الذكي — بدون إنترنت وبدون إعلانات' },
   // Activation
-  activate: { en: 'Activate PinVault', ar: 'تنشيط بين فولت' },
+  activate: { en: 'Activate KeepTavo', ar: 'تنشيط كيب تافو' },
   activateHint: { en: 'Enter your license key to unlock the app on this device.', ar: 'أدخل مفتاح الترخيص لفتح التطبيق على هذا الجهاز.' },
   licenseKey: { en: 'License key', ar: 'مفتاح الترخيص' },
   transferToken: { en: 'Transfer token (from old device)', ar: 'رمز الترحيل (من الجهاز القديم)' },
