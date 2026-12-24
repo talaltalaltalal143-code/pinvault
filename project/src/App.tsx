@@ -5,6 +5,7 @@ import { I18nContext, tr, type Lang } from '@/lib/i18n';
 import {
   DEFAULT_CATEGORIES,
   addCustomCategory,
+  deleteCategory,
   deleteItem,
   getCategories,
   getLicense,
@@ -183,6 +184,17 @@ export default function App() {
     const snapshot = items;
     setItems((prev) => prev.filter((i) => i.id !== id));
     deleteItem(id).catch(() => setItems(snapshot));
+  };
+
+  const handleDeleteCategory = async (catId: string) => {
+    setCategories((prev) => prev.filter((c) => c.id !== catId));
+    setItems((prev) => prev.filter((i) => i.categoryId !== catId));
+    if (openCategoryId === catId) {
+      setScreen('home');
+      setOpenCategoryId(null);
+    }
+    await deleteCategory(catId);
+    await reloadItems();
   };
 
   const sharePack = async (cat: Category) => {
@@ -405,6 +417,7 @@ export default function App() {
                       counts={counts}
                       onOpen={openCategory}
                       onSharePack={sharePack}
+                      onDeleteCategory={handleDeleteCategory}
                       onAddCustom={() => setShowNewCat(true)}
                     />
                   )}
