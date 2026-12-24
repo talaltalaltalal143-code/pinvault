@@ -34,9 +34,7 @@ export default function ActivationScreen({ prefillKey, onActivated }: Props) {
     <div className="min-h-dvh flex flex-col items-center justify-center px-5 py-8 bg-app">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-6">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center text-3xl shadow-lg shadow-blue-200">
-            📌
-          </div>
+         <img src="/icon.png.jpeg" alt="KeepTavo" className="w-16 h-16 rounded-2xl object-cover shadow-lg" />
           <h1 className="mt-3 text-xl font-bold text-main">{t('appName')}</h1>
           <p className="mt-1 text-sm text-muted text-center">{t('tagline')}</p>
         </div>
