@@ -58,7 +58,7 @@ export async function clearItems(): Promise<void> {
   await tx('items', 'readwrite', (s) => s.clear());
 }
 
-// ---- Meta (license, settings, custom categories) ----
+// ---- Meta (license, settings, categories) ----
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
   const row = await tx<{ k: string; v: T } | undefined>('meta', 'readonly', (s) => s.get(key));
@@ -82,13 +82,36 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 export async function getCategories(): Promise<Category[]> {
   const custom = (await getMeta<Category[]>('customCategories')) || [];
-  return [...DEFAULT_CATEGORIES, ...custom].sort((a, b) => a.order - b.order);
+  const hidden = (await getMeta<string[]>('hiddenDefaultCategories')) || [];
+  const activeDefaults = DEFAULT_CATEGORIES.filter((c) => !hidden.includes(c.id));
+  return [...activeDefaults, ...custom].sort((a, b) => a.order - b.order);
 }
 
 export async function addCustomCategory(cat: Category): Promise<void> {
   const custom = (await getMeta<Category[]>('customCategories')) || [];
   custom.push(cat);
   await setMeta('customCategories', custom);
+}
+
+export async function deleteCategory(categoryId: string): Promise<void> {
+  const custom = (await getMeta<Category[]>('customCategories')) || [];
+  const filteredCustom = custom.filter((c) => c.id !== categoryId);
+  await setMeta('customCategories', filteredCustom);
+
+  if (DEFAULT_CATEGORIES.some((c) => c.id === categoryId)) {
+    const hidden = (await getMeta<string[]>('hiddenDefaultCategories')) || [];
+    if (!hidden.includes(categoryId)) {
+      hidden.push(categoryId);
+      await setMeta('hiddenDefaultCategories', hidden);
+    }
+  }
+
+  const allItems = await listItems();
+  for (const item of allItems) {
+    if (item.categoryId === categoryId) {
+      await deleteItem(item.id);
+    }
+  }
 }
 
 // PIN protection for default + custom categories alike.
@@ -145,25 +168,27 @@ function detectLang(): 'en' | 'ar' {
 // ---- Backup ----
 
 export interface BackupPayload {
-  app: 'pinvault';
+  app: 'keeptavo' | 'pinvault';
   version: 1;
   exportedAt: number;
   items: SavedItem[];
   customCategories: Category[];
+  hiddenDefaultCategories?: string[];
   settings: Settings;
 }
 
 export async function exportBackup(): Promise<BackupPayload> {
-  const [items, customCategories, settings] = await Promise.all([
+  const [items, customCategories, hiddenDefaultCategories, settings] = await Promise.all([
     listItems(),
     getMeta<Category[]>('customCategories').then((c) => c || []),
+    getMeta<string[]>('hiddenDefaultCategories').then((h) => h || []),
     getSettings(),
   ]);
-  return { app: 'pinvault', version: 1, exportedAt: Date.now(), items, customCategories, settings };
+  return { app: 'keeptavo', version: 1, exportedAt: Date.now(), items, customCategories, hiddenDefaultCategories, settings };
 }
 
 export async function importBackup(payload: BackupPayload): Promise<void> {
-  if (payload.app !== 'pinvault' || !Array.isArray(payload.items)) {
+  if ((payload.app !== 'keeptavo' && payload.app !== 'pinvault') || !Array.isArray(payload.items)) {
     throw new Error('invalid backup');
   }
   await clearItems();
@@ -172,6 +197,9 @@ export async function importBackup(payload: BackupPayload): Promise<void> {
   }
   if (Array.isArray(payload.customCategories)) {
     await setMeta('customCategories', payload.customCategories);
+  }
+  if (Array.isArray(payload.hiddenDefaultCategories)) {
+    await setMeta('hiddenDefaultCategories', payload.hiddenDefaultCategories);
   }
   if (payload.settings) {
     await saveSettings({ ...payload.settings, eulaAccepted: true });
