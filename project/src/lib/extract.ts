@@ -10,7 +10,7 @@ export interface ExtractResult {
 
 const URL_RE = /(https?:\/\/[^\s<>"']+)/i;
 const PHONE_RE = /(\+?\d[\d\s\-().]{7,}\d)/g;
-const MAPS_RE = /(https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps[^\s<>"']*|maps\.app\.goo\.gl\/[^\s<>"']*|goo\.gl\/maps\/[^\s<>"']*))/i;
+const MAPS_RE = /(https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps[^\s<>"']*|maps\.google\.[a-z.]+[^\s<>"']*|maps\.app\.goo\.gl\/[^\s<>"']*|goo\.gl\/maps\/[^\s<>"']*))/i;
 const WA_RE = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)(\+?\d{6,20})/i;
 
 function normalizePhone(raw: string): string {
@@ -123,7 +123,20 @@ export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): str
   return 'https://www.google.com/maps';
 }
 
-export function whatsappUrl(phone: string): string {
+export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
+  if (mapUrl) {
+    const clean = mapUrl.trim();
+    const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (coords) {
+      return `https://google.com{coords[1]},${coords[2]}`;
+    }
+    return clean;
+  }
+  if (fallbackQuery && fallbackQuery.trim()) {
+    return `https://google.com{encodeURIComponent(fallbackQuery.trim())}`;
+  }
+  return 'https://google.com';
+}
   const digits = phone.replace(/\D/g, '');
   return `https://wa.me/${digits}`;
 }
