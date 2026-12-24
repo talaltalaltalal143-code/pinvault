@@ -66,7 +66,9 @@ export default function ItemCard({ item, category, onDelete }: Props) {
   };
 
   const actions: { icon: string; label: string; href?: string; onClick?: () => void }[] = [];
-  if (item.mapUrl) actions.push({ icon: '🚗', label: t('takeMeThere'), href: mapsUrl(item.mapUrl) });
+  if (item.mapUrl || item.categoryId === 'cat-food' || item.categoryId === 'cat-services') {
+  actions.push({ icon: '🚗', label: t('takeMeThere'), href: mapsUrl(item.mapUrl, item.title) });
+}
   if (item.whatsapp) actions.push({ icon: '💬', label: t('whatsapp'), href: whatsappUrl(item.whatsapp) });
   if (item.url) actions.push({ icon: platformIcon(platform), label: t('openLink'), href: item.url });
   if (item.fileBlob) {
