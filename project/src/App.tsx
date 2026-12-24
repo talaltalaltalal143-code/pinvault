@@ -13,12 +13,11 @@ import {
   putItem,
   saveSettings,
 } from '@/lib/db';
-import { activateWithKey, checkLicense, isTransferToken, isValidKey, normalizeKey } from '@/lib/license';
-import { autoCategorize, categoryDisplayName, extract, thumbnailForUrl } from '@/lib/extract';
+import { activateWithKey, checkLicense, isTransferToken, isValidKey } from '@/lib/license';
+import { categoryDisplayName, extract, thumbnailForUrl } from '@/lib/extract';
 import {
   clearShareTargetParams,
   listenForInstallPrompt,
-  readClipboardSafe,
   readLicenseParam,
   readShareTargetParams,
 } from '@/lib/media';
@@ -27,7 +26,6 @@ import EulaModal from '@/components/EulaModal';
 import CategoryGrid, { NewCategoryModal } from '@/components/CategoryGrid';
 import ItemCard from '@/components/ItemCard';
 import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
-import ClipboardPopup from '@/components/ClipboardPopup';
 import SettingsScreen from '@/components/SettingsScreen';
 import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
 
@@ -46,7 +44,6 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [addPrefill, setAddPrefill] = useState<string>('');
   const [showNewCat, setShowNewCat] = useState(false);
-  const [clipboardText, setClipboardText] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -103,7 +100,7 @@ export default function App() {
     })().catch(() => setBoot('activation'));
   }, [reloadItems]);
 
-  // Clipboard capture on open (once per session, graceful fallback).
+  // Share target capture only (never auto-read user clipboard for privacy).
   useEffect(() => {
     if (boot !== 'ready') return;
     const shareTarget = readShareTargetParams();
@@ -112,17 +109,7 @@ export default function App() {
       setAddPrefill(combined);
       setShowAdd(true);
       clearShareTargetParams();
-      return;
     }
-    if (sessionStorage.getItem('pv-clip-asked')) return;
-    sessionStorage.setItem('pv-clip-asked', '1');
-    const timer = setTimeout(async () => {
-      const clip = await readClipboardSafe();
-      if (clip && (extract(clip).url || extract(clip).mapUrl)) {
-        setClipboardText(clip);
-      }
-    }, 1200);
-    return () => clearTimeout(timer);
   }, [boot]);
 
   const acceptEula = async () => {
@@ -174,7 +161,6 @@ export default function App() {
     if (draft.audioBlob) item.audioBlob = draft.audioBlob;
     if (item.url && !item.thumbBlob) item.thumbUrl = thumbnailForUrl(item.url);
 
-    // Instant UI update first — IndexedDB write continues in the background.
     setItems((prev) => [item, ...prev]);
     setShowAdd(false);
     setAddPrefill('');
@@ -202,7 +188,7 @@ export default function App() {
   const sharePack = async (cat: Category) => {
     const catItems = items.filter((i) => i.categoryId === cat.id);
     const pack = {
-      app: 'pinvault-pack',
+      app: 'keeptavo-pack',
       version: 1,
       category: { nameEn: cat.nameEn, nameAr: cat.nameAr, icon: cat.icon },
       items: catItems.map((i) => ({
@@ -218,18 +204,17 @@ export default function App() {
     const name = lang === 'ar' ? cat.nameAr : cat.nameEn;
     try {
       if (navigator.canShare?.({ files: [new File([payload], 'x.json', { type: 'application/json' })] })) {
-        const file = new File([payload], `${name.replace(/\s+/g, '-')}.pinvault.json`, { type: 'application/json' });
-        await navigator.share({ files: [file], title: `PinVault — ${name}` });
+        const file = new File([payload], `${name.replace(/\s+/g, '-')}.keeptavo.json`, { type: 'application/json' });
+        await navigator.share({ files: [file], title: `KeepTavo — ${name}` });
         return;
       }
-      await navigator.share?.({ title: `PinVault — ${name}`, text: payload });
+      await navigator.share?.({ title: `KeepTavo — ${name}`, text: payload });
     } catch {
-      // Fall back to download if sharing was cancelled or unsupported.
       const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${name.replace(/\s+/g, '-')}.pinvault.json`;
+      a.download = `${name.replace(/\s+/g, '-')}.keeptavo.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -501,20 +486,6 @@ export default function App() {
             onUnlock={unlockCategory}
             onClose={() => setPinPrompt(null)}
           />
-        )}
-
-        {clipboardText && (
-          <div className="fixed inset-0 z-[9999]">
-            <ClipboardPopup
-              text={clipboardText}
-              onSave={() => {
-                setAddPrefill(clipboardText);
-                setClipboardText(null);
-                setShowAdd(true);
-              }}
-              onDismiss={() => setClipboardText(null)}
-            />
-          </div>
         )}
 
         {toast && (
