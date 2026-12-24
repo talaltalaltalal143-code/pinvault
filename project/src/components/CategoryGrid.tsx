@@ -7,43 +7,81 @@ interface Props {
   counts: Record<string, number>;
   onOpen: (catId: string) => void;
   onSharePack: (cat: Category) => void;
+  onDeleteCategory: (catId: string) => void;
   onAddCustom: () => void;
 }
 
-export default function CategoryGrid({ categories, counts, onOpen, onSharePack, onAddCustom }: Props) {
+export default function CategoryGrid({
+  categories,
+  counts,
+  onOpen,
+  onSharePack,
+  onDeleteCategory,
+  onAddCustom,
+}: Props) {
   const { t, lang } = useI18n();
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      {categories.map((cat) => (
-        <div key={cat.id} className="relative">
-          <button
-            onClick={() => onOpen(cat.id)}
-            className="card-3d w-full rounded-2xl p-3 text-start"
-            style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
-          >
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-xl"
-              style={{ background: `${cat.color}26`, boxShadow: `0 3px 8px ${cat.color}30` }}
+      {categories.map((cat) => {
+        const isConfirming = confirmId === cat.id;
+        return (
+          <div key={cat.id} className="relative">
+            <button
+              onClick={() => onOpen(cat.id)}
+              className="card-3d w-full rounded-2xl p-3 text-start"
+              style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
             >
-              {cat.icon}
+              <div
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-xl"
+                style={{ background: `${cat.color}26`, boxShadow: `0 3px 8px ${cat.color}30` }}
+              >
+                {cat.icon}
+              </div>
+              <p className="mt-2 text-[13px] font-bold text-main leading-snug min-h-[2.1rem] line-clamp-2">
+                {lang === 'ar' ? cat.nameAr : cat.nameEn}
+              </p>
+              <p className="mt-0.5 text-[11px] text-faint">
+                {counts[cat.id] || 0} {t('items')}
+              </p>
+            </button>
+
+            <div className="absolute top-1.5 end-1.5 flex items-center gap-1">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSharePack(cat);
+                }}
+                title={t('sharePack')}
+                className="rounded-full bg-card/90 border border-line p-1 text-[10px] shadow-sm active:scale-90 transition-transform"
+              >
+                <span>📤</span>
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (isConfirming) {
+                    onDeleteCategory(cat.id);
+                    setConfirmId(null);
+                  } else {
+                    setConfirmId(cat.id);
+                  }
+                }}
+                onBlur={() => setConfirmId(null)}
+                title={t('delete')}
+                className={`rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-sm active:scale-90 transition-colors ${
+                  isConfirming
+                    ? 'bg-red-600 border-red-600 text-white'
+                    : 'bg-card/90 border-line text-muted'
+                }`}
+              >
+                <span>{isConfirming ? '✓' : '🗑'}</span>
+              </button>
             </div>
-            <p className="mt-2 text-[13px] font-bold text-main leading-snug min-h-[2.1rem] line-clamp-2">
-              {lang === 'ar' ? cat.nameAr : cat.nameEn}
-            </p>
-            <p className="mt-0.5 text-[11px] text-faint">
-              {counts[cat.id] || 0} {t('items')}
-            </p>
-          </button>
-          <button
-            onClick={() => onSharePack(cat)}
-            title={t('sharePack')}
-            className="absolute top-1.5 end-1.5 rounded-full bg-card/90 border border-line p-1 text-[10px] shadow-sm active:scale-90 transition-transform"
-          >
-            <span>📤</span>
-          </button>
-        </div>
-      ))}
+          </div>
+        );
+      })}
 
       <button onClick={onAddCustom} className="card-3d rounded-2xl p-3 text-start border-2 border-dashed border-line bg-soft">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-xl text-faint shadow-sm">＋</div>
