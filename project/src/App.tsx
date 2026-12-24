@@ -343,9 +343,7 @@ export default function App() {
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
               <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-base shadow-sm shadow-blue-200">
-                  📌
-                </div>
+                <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
                 <div className="flex-1 min-w-0">
                   <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
                   <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
