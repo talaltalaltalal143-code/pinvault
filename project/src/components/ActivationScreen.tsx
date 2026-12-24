@@ -5,9 +5,10 @@ import { activateWithKey, activateWithTransferToken, isTransferToken, isValidKey
 interface Props {
   prefillKey?: string | null;
   onActivated: (viaToken: boolean) => void;
+  onToggleLang?: () => void;
 }
 
-export default function ActivationScreen({ prefillKey, onActivated }: Props) {
+export default function ActivationScreen({ prefillKey, onActivated, onToggleLang }: Props) {
   const { t, lang } = useI18n();
   const [value, setValue] = useState(prefillKey ? normalizeKey(prefillKey) : '');
   const [error, setError] = useState(false);
@@ -33,8 +34,19 @@ export default function ActivationScreen({ prefillKey, onActivated }: Props) {
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center px-5 py-8 bg-app">
       <div className="w-full max-w-md">
+        {onToggleLang && (
+          <div className="flex justify-end mb-3">
+            <button
+              onClick={onToggleLang}
+              className="rounded-full bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-md active:scale-95 transition-transform"
+            >
+              {lang === 'en' ? 'عربي' : 'EN'}
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col items-center mb-6">
-         <img src="/icon.png.jpeg" alt="KeepTavo" className="w-16 h-16 rounded-2xl object-cover shadow-lg" />
+          <img src="/icon.png.jpeg" alt="KeepTavo" className="w-16 h-16 rounded-2xl object-cover shadow-lg" />
           <h1 className="mt-3 text-xl font-bold text-main">{t('appName')}</h1>
           <p className="mt-1 text-sm text-muted text-center">{t('tagline')}</p>
         </div>
