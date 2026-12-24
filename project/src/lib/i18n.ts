@@ -19,8 +19,8 @@ export const dict: Dict = {
   // EULA
   eulaTitle: { en: 'License Agreement — As-Is One-Time Purchase', ar: 'اتفاقية الترخيص — شراء لمرة واحدة كما هي' },
   eulaBody: {
-    en: 'By activating PinVault you agree to the following terms:\n\n1. PinVault is an independent app. It is NOT affiliated with, endorsed by, or connected to Google, Meta, TikTok, Snapchat, WhatsApp or any other platform.\n\n2. The app is sold as a one-time purchase, provided "AS-IS" with no ongoing warranty, updates, support or service guaranteed.\n\n3. All data is stored locally on your device only. You are solely responsible for keeping backups of your data.\n\n4. Copying, redistributing, or reverse-engineering the app is strictly prohibited.\n\n5. The license is locked to one device. Use the Transfer License feature in Settings before switching devices.',
-    ar: 'بتنشيطك تطبيق بين فولت فإنك توافق على الشروط التالية:\n\n1. بين فولت تطبيق مستقل، ولا يرتبط بموافقة أو اتصال من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة أخرى.\n\n2. يُباع التطبيق كشراء لمرة واحدة، ويُقدَّم "كما هو" دون أي ضمان أو تحديثات أو دعم أو خدمة مستمرة.\n\n3. جميع البيانات تُخزَّن محليًا على جهازك فقط، وأنت المسؤول الوحيد عن الاحتفاظ بنسخ احتياطية من بياناتك.\n\n4. يُمنع منعًا باتًا نسخ التطبيق أو إعادة توزيعه أو هندسته عكسيًا.\n\n5. الترخيص مرتبط بجهاز واحد. استخدم ميزة ترحيل الترخيص في الإعدادات قبل تغيير الجهاز.',
+    en: 'By activating KeepTavo you agree to the following terms:\n\n1. KeepTavo is an independent app, and is not affiliated with, endorsed by, or connected to Google, Meta, TikTok, Snapchat, WhatsApp, or any other platform.\n\n2. The app is sold as a one-time purchase, and is provided "as is" without any warranty, updates, support, or ongoing service.\n\n3. All data is stored locally on your device only, and you are solely responsible for maintaining backups of your data.\n\n4. Copying, redistributing, or reverse-engineering the app is strictly prohibited.\n\n5. The license is locked to one device. Use the Transfer License feature in Settings before switching devices.',
+    ar: 'بتنشيطك تطبيق كيب تافو فإنك توافق على الشروط التالية:\n\n1. كيب تافو تطبيق مستقل، ولا يرتبط بموافقة أو اتصال من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة أخرى.\n\n2. يُباع التطبيق كشراء لمرة واحدة، ويُقدَّم "كما هو" دون أي ضمان أو تحديثات أو دعم أو خدمة مستمرة.\n\n3. جميع البيانات تُخزَّن محليًا على جهازك فقط، وأنت المسؤول الوحيد عن الاحتفاظ بنسخ احتياطية من بياناتك.\n\n4. يُمنع منعًا باتًا نسخ التطبيق أو إعادة توزيعه أو هندسته عكسيًا.\n\n5. الترخيص مرتبط بجهاز واحد. استخدم ميزة ترحيل الترخيص في الإعدادات قبل تغيير الجهاز.',
   },
   eulaAccept: { en: 'I understand & accept', ar: 'فهمت وأوافق' },
   // Home
@@ -43,8 +43,8 @@ export const dict: Dict = {
   saveFailed: { en: 'Could not save. Please try again.', ar: 'تعذر الحفظ. يرجى المحاولة مرة أخرى.' },
   speakerGuide: { en: 'Read guide', ar: 'اقرأ الدليل' },
   speakerGuideText: {
-    en: 'Welcome to PinVault. Tap the plus button to save links, files, or voice notes. Tap a category to open it. Use the search bar on top to find anything, or tap the microphone to search by voice.',
-    ar: 'مرحبًا بك في بين فولت. اضغط زر الزائد لحفظ الروابط أو الملفات أو الملاحظات الصوتية. اضغط على أي فئة لفتحها. استخدم شريط البحث بالأعلى للعثور على أي شيء، أو اضغط على الميكروفون للبحث بالصوت.',
+    en: 'Welcome to KeepTavo. Tap the plus button to save links, files, or voice notes. Tap a category to open it. Use the search bar on top to find anything, or tap the microphone to search by voice.',
+    ar: 'مرحبًا بك في كيب تافو. اضغط زر الزائد لحفظ الروابط أو الملفات أو الملاحظات الصوتية. اضغط على أي فئة لفتحها. استخدم شريط البحث بالأعلى للعثور على أي شيء، أو اضغط على الميكروفون للبحث بالصوت.',
   },
   // Add modal
   addTitle: { en: 'Save to Vault', ar: 'حفظ إلى الخزنة' },
@@ -68,7 +68,7 @@ export const dict: Dict = {
   saveCopiedYes: { en: 'Yes, Save it', ar: 'نعم، احفظه' },
   saveCopiedNo: { en: 'Not now', ar: 'ليس الآن' },
   // Install
-  installApp: { en: 'Install PinVault on your phone', ar: 'ثبّت بين فولت على هاتفك' },
+  installApp: { en: 'Install KeepTavo on your phone', ar: 'ثبّت كيب تافو على هاتفك' },
   iosStep1: { en: 'Tap the Share button at the bottom of Safari', ar: 'اضغط زر المشاركة أسفل Safari' },
   iosStep2: { en: 'Choose "Add to Home Screen"', ar: 'اختر "إضافة إلى الشاشة الرئيسية"' },
   androidInstall: { en: 'Install app', ar: 'تثبيت التطبيق' },
@@ -84,12 +84,12 @@ export const dict: Dict = {
   restoreBackup: { en: 'Restore Backup', ar: 'استعادة نسخة احتياطية' },
   backupDone: { en: 'Backup saved', ar: 'تم حفظ النسخة الاحتياطية' },
   restoreDone: { en: 'Backup restored', ar: 'تمت الاستعادة' },
-  restoreFailed: { en: 'This file is not a valid PinVault backup.', ar: 'هذا الملف ليس نسخة احتياطية صالحة من بين فولت.' },
+  restoreFailed: { en: 'This file is not a valid KeepTavo backup.', ar: 'هذا الملف ليس نسخة احتياطية صالحة من كيب تافو.' },
   compatCheck: { en: 'Device Compatibility Check', ar: 'فحص توافق الجهاز' },
   transferLicense: { en: 'Transfer License to New Device', ar: 'ترحيل الترخيص إلى جهاز جديد' },
   transferExplain: {
-    en: 'This deactivates PinVault on this device and shows a one-time transfer token. Enter it as the license key on your new device.',
-    ar: 'هذا يوقف تشغيل بين فولت على هذا الجهاز ويعرض رمز ترحيل لمرة واحدة. أدخله كمفتاح ترخيص على جهازك الجديد.',
+    en: 'This deactivates KeepTavo on this device and shows a one-time transfer token. Enter it as the license key on your new device.',
+    ar: 'هذا يوقف تشغيل كيب تافو على هذا الجهاز ويعرض رمز ترحيل لمرة واحدة. أدخله كمفتاح ترخيص على جهازك الجديد.',
   },
   transferNow: { en: 'Transfer Now', ar: 'الترحيل الآن' },
   yourToken: { en: 'Your one-time transfer token', ar: 'رمز الترحيل لمرة واحدة' },
@@ -104,8 +104,8 @@ export const dict: Dict = {
   support: { en: 'Supported', ar: 'مدعوم' },
   notSupported: { en: 'Not available', ar: 'غير متاح' },
   quotaExceeded: {
-    en: 'Your phone memory is full. PinVault could not save this item. Free up storage on your device and try again.',
-    ar: 'ذاكرة هاتفك ممتلئة. لم يتمكن بين فولت من حفظ هذا العنصر. حرر مساحة على جهازك وحاول مرة أخرى.',
+    en: 'Your phone memory is full. KeepTavo could not save this item. Free up storage on your device and try again.',
+    ar: 'ذاكرة هاتفك ممتلئة. لم يتمكن كيب تافو من حفظ هذا العنصر. حرر مساحة على جهازك وحاول مرة أخرى.',
   },
   confirmDelete: { en: 'Delete this item permanently?', ar: 'حذف هذا العنصر نهائيًا؟' },
   items: { en: 'items', ar: 'عنصر' },
