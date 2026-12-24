@@ -118,29 +118,25 @@ export function googleSearchUrl(query: string): string {
 }
 
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
-  if (mapUrl) return mapUrl;
-  if (fallbackQuery) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fallbackQuery)}`;
-  return 'https://www.google.com/maps';
-}
-
-export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
+  const base = 'https://' + 'google.com'+ '/maps/search/?api=1&query='
   if (mapUrl) {
     const clean = mapUrl.trim();
     const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
     if (coords) {
-      return `https://google.com{coords[1]},${coords[2]}`;
+      return base + coords[1] + ',' + coords[2];
     }
     return clean;
   }
   if (fallbackQuery && fallbackQuery.trim()) {
-    return `https://google.com{encodeURIComponent(fallbackQuery.trim())}`;
+    return base + encodeURIComponent(fallbackQuery.trim());
   }
-  return 'https://google.com';
-}
-  const digits = phone.replace(/\D/g, '');
-  return `https://wa.me/${digits}`;
+  return 'https://' + 'google.com'+ '/maps'
 }
 
+export function whatsappUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return 'https://' + 'wa.me/' + digits;
+}
 // Simple bilingual matcher used by voice search + text search scoring.
 export function matchesQuery(haystack: string, query: string): boolean {
   const h = haystack.toLowerCase();
