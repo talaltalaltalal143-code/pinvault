@@ -22,17 +22,51 @@ export default function ItemCard({ item, category, onDelete }: Props) {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const platform = item.url ? detectPlatform(item.url) : 'web';
   const title = item.title || (lang === 'ar' ? 'بدون اسم' : 'Untitled');
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const toggleSpeak = () => {
+    if (!('speechSynthesis' in window)) return;
+
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const textToRead = [title, item.caption].filter(Boolean).join('. ');
+    if (!textToRead) return;
+
+    const utterance = new SpeechSynthesisUtterance(textToRead);
+    const hasArabic = /[\u0600-\u06FF]/.test(textToRead);
+    utterance.lang = hasArabic ? 'ar-SA' : 'en-US';
+    utterance.rate = 0.95;
+
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
 
   // Auto thumbnail for links (YouTube/TikTok direct, favicon fallback otherwise).
   const remoteThumb = thumbnailForUrl(item.url);
   const [tikTokThumb, setTikTokThumb] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    if (remoteThumb && remoteThumb.includes('tiktok.com/oembed')) {
+    if (remoteThumb && remoteThumb.includes('tiktok.com')) {
       fetch(remoteThumb)
         .then((r) => (r.ok ? r.json() : null))
         .then((data: { thumbnail_url?: string } | null) => {
@@ -67,8 +101,8 @@ export default function ItemCard({ item, category, onDelete }: Props) {
 
   const actions: { icon: string; label: string; href?: string; onClick?: () => void }[] = [];
   if (item.mapUrl || item.categoryId === 'cat-food' || item.categoryId === 'cat-services') {
-  actions.push({ icon: '🚗', label: t('takeMeThere'), href: mapsUrl(item.mapUrl, item.title) });
-}
+    actions.push({ icon: '🚗', label: t('takeMeThere'), href: mapsUrl(item.mapUrl, item.title) });
+  }
   if (item.whatsapp) actions.push({ icon: '💬', label: t('whatsapp'), href: whatsappUrl(item.whatsapp) });
   if (item.url) actions.push({ icon: platformIcon(platform), label: t('openLink'), href: item.url });
   if (item.fileBlob) {
@@ -110,16 +144,27 @@ export default function ItemCard({ item, category, onDelete }: Props) {
       )}
       <div className="p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-bold text-main leading-snug line-clamp-2">{title}</h3>
-          <button
-            onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
-            onBlur={() => setConfirming(false)}
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-              confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
-            }`}
-          >
-            {confirming ? '✓' : '🗑'}
-          </button>
+          <h3 className="text-sm font-bold text-main leading-snug line-clamp-2 flex-1">{title}</h3>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={toggleSpeak}
+              title={lang === 'ar' ? 'استمع للمحتوى' : 'Listen'}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main hover:bg-blue-100'
+              }`}
+            >
+              {speaking ? (lang === 'ar' ? '⏹ إيقاف' : '⏹ Stop') : (lang === 'ar' ? '🔊 استمع' : '🔊 Listen')}
+            </button>
+            <button
+              onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
+              onBlur={() => setConfirming(false)}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
+              }`}
+            >
+              {confirming ? '✓' : '🗑'}
+            </button>
+          </div>
         </div>
 
         {item.caption && <p className="mt-0.5 text-xs text-muted line-clamp-2">{item.caption}</p>}
