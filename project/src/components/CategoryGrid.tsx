@@ -30,33 +30,33 @@ export default function CategoryGrid({
           <div key={cat.id} className="relative">
             <button
               onClick={() => onOpen(cat.id)}
-              className="card-3d w-full rounded-2xl p-3 text-start"
+              className="card-3d w-full rounded-2xl p-3.5 text-start"
               style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
             >
               <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-xl"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-2xl"
                 style={{ background: `${cat.color}26`, boxShadow: `0 3px 8px ${cat.color}30` }}
               >
                 {cat.icon}
               </div>
-              <p className="mt-2 text-[13px] font-bold text-main leading-snug min-h-[2.1rem] line-clamp-2">
+              <p className="mt-2.5 text-sm font-bold text-main leading-snug min-h-[2.3rem] line-clamp-2">
                 {lang === 'ar' ? cat.nameAr : cat.nameEn}
               </p>
-              <p className="mt-0.5 text-[11px] text-faint">
+              <p className="mt-1 text-xs text-faint">
                 {counts[cat.id] || 0} {t('items')}
               </p>
             </button>
 
-            <div className="absolute top-1.5 end-1.5 flex items-center gap-1">
+            <div className="absolute top-2.5 end-2.5 flex items-center gap-1.5">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onSharePack(cat);
                 }}
                 title={t('sharePack')}
-                className="rounded-full bg-card/90 border border-line p-1 text-[10px] shadow-sm active:scale-90 transition-transform"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-card border border-line text-xs shadow-sm active:scale-90 transition-transform"
               >
-                <span>📤</span>
+                📤
               </button>
               <button
                 onClick={(e) => {
@@ -70,23 +70,23 @@ export default function CategoryGrid({
                 }}
                 onBlur={() => setConfirmId(null)}
                 title={t('delete')}
-                className={`rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-sm active:scale-90 transition-colors ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold shadow-sm active:scale-90 transition-colors ${
                   isConfirming
                     ? 'bg-red-600 border-red-600 text-white'
-                    : 'bg-card/90 border-line text-muted'
+                    : 'bg-card border-line text-muted hover:text-red-600'
                 }`}
               >
-                <span>{isConfirming ? '✓' : '🗑'}</span>
+                {isConfirming ? '✓' : '🗑'}
               </button>
             </div>
           </div>
         );
       })}
 
-      <button onClick={onAddCustom} className="card-3d rounded-2xl p-3 text-start border-2 border-dashed border-line bg-soft">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-xl text-faint shadow-sm">＋</div>
-        <p className="mt-2 text-[13px] font-bold text-muted leading-snug min-h-[2.1rem]">{t('addCustom')}</p>
-        <p className="mt-0.5 text-[11px] text-faint">—</p>
+      <button onClick={onAddCustom} className="card-3d rounded-2xl p-3.5 text-start border-2 border-dashed border-line bg-soft">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-xl text-faint shadow-sm">＋</div>
+        <p className="mt-2.5 text-sm font-bold text-muted leading-snug min-h-[2.3rem]">{t('addCustom')}</p>
+        <p className="mt-1 text-xs text-faint">—</p>
       </button>
     </div>
   );
@@ -102,13 +102,15 @@ export function NewCategoryModal({ onCreate, onClose }: { onCreate: (cat: Catego
 
   return (
     <div className="min-h-dvh bg-app">
-      <header className="sticky top-0 z-10 bg-app border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5 flex items-center justify-between">
-        <h2 className="text-base font-bold text-main">⭐ {t('addCustom')}</h2>
-        <button onClick={onClose} className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body">
-          ✕ {t('cancel')}
-        </button>
+      <header className="sticky top-0 z-10 bg-app border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
+        <div className="mx-auto max-w-md flex items-center justify-between">
+          <h2 className="text-base font-bold text-main">⭐ {t('addCustom')}</h2>
+          <button onClick={onClose} className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body">
+            ✕ {t('cancel')}
+          </button>
+        </div>
       </header>
-      <div className="p-4 pb-10">
+      <div className="mx-auto max-w-md p-4 pb-10">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
