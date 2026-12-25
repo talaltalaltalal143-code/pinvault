@@ -47,6 +47,7 @@ export default function App() {
   const [showNewCat, setShowNewCat] = useState(false);
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
+  const [exited, setExited] = useState(false);
   const [largeText, setLargeText] = useState(() => localStorage.getItem('kt-large-text') === '1');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
@@ -336,6 +337,28 @@ export default function App() {
     );
   }
 
+  if (exited) {
+    return (
+      <I18nContext.Provider value={i18n}>
+        <div className="min-h-dvh flex flex-col items-center justify-center bg-app px-6 text-center">
+          <img src="/icon.png.jpeg" alt="KeepTavo" className="w-20 h-20 rounded-2xl object-cover shadow-lg mb-4" />
+          <h2 className="text-lg font-bold text-main">
+            {lang === 'ar' ? 'تم حفظ جميع بياناتك بأمان' : 'All your data is safely saved'}
+          </h2>
+          <p className="mt-1.5 text-xs text-muted">
+            {lang === 'ar' ? 'يمكنك إغلاق هذه الصفحة الآن بأمان.' : 'You can safely close this window now.'}
+          </p>
+          <button
+            onClick={() => setExited(false)}
+            className="btn-gold mt-6 rounded-2xl px-6 py-3 text-sm font-bold shadow-md"
+          >
+            {lang === 'ar' ? 'العودة إلى التطبيق' : 'Back to App'}
+          </button>
+        </div>
+      </I18nContext.Provider>
+    );
+  }
+
   return (
     <I18nContext.Provider value={i18n}>
       <div className="min-h-dvh bg-app">
@@ -354,7 +377,7 @@ export default function App() {
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
               <div className="mx-auto max-w-md">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
                   <div className="flex-1 min-w-0">
                     <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
@@ -385,8 +408,21 @@ export default function App() {
                   <button
                     onClick={() => setScreen('settings')}
                     className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm"
+                    title={tr(lang, 'settings')}
                   >
                     ⚙️
+                  </button>
+                  <button
+                    onClick={() => {
+                      try {
+                        window.close();
+                      } catch {}
+                      setExited(true);
+                    }}
+                    className="rounded-full bg-red-50 border border-red-200 px-2.5 py-2 text-sm font-bold text-red-600 active:scale-95 transition-transform"
+                    title={lang === 'ar' ? 'خروج' : 'Exit'}
+                  >
+                    🚪
                   </button>
                 </div>
 
