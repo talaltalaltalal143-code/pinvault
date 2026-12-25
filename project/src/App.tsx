@@ -376,42 +376,53 @@ export default function App() {
         {screen !== 'settings' && (
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
-              <div className="mx-auto max-w-md">
-                <div className="flex items-center gap-1.5">
-                  <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
-                  <div className="flex-1 min-w-0">
-                    <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
-                    <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+              <div className="mx-auto max-w-md space-y-2">
+                {/* الصف الأول: شعار التطبيق + أزرار التحكم مع أسمائها الواضحة */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
+                    <div className="min-w-0">
+                      <h1 className="text-sm font-bold text-main leading-tight truncate">{tr(lang, 'appName')}</h1>
+                      <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+                    </div>
                   </div>
-                  <button
-                    onClick={() => setLargeText((v) => !v)}
-                    className={`rounded-full border px-2.5 py-2 text-xs font-extrabold active:scale-95 transition-transform ${
-                      largeText ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-soft2 border-line text-main'
-                    }`}
-                    title={lang === 'ar' ? 'تكبير الخط' : 'Large text'}
-                  >
-                    {lang === 'ar' ? 'أ+' : 'A+'}
-                  </button>
+
                   <button
                     onClick={toggleLang}
-                    className="rounded-full bg-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-md active:scale-95 transition-transform"
+                    className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm active:scale-95 transition-transform"
                   >
-                    {lang === 'en' ? 'عربي' : 'EN'}
+                    {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
                   </button>
+                </div>
+
+                {/* الصف الثاني: أزرار الخيارات مع التسمية النصية لكل أيقونة */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <button
+                    onClick={() => setLargeText((v) => !v)}
+                    className={`flex-1 flex items-center justify-center gap-1 rounded-xl border py-1.5 px-2 text-[11px] font-bold active:scale-95 transition-transform ${
+                      largeText ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-soft2 border-line text-main'
+                    }`}
+                  >
+                    <span>{lang === 'ar' ? 'أ+' : 'A+'}</span>
+                    <span>{lang === 'ar' ? 'خط كبير' : 'Text'}</span>
+                  </button>
+
                   <button
                     onClick={toggleTheme}
-                    className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm active:scale-95 transition-transform"
-                    title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-soft2 border border-line py-1.5 px-2 text-[11px] font-bold text-main active:scale-95 transition-transform"
                   >
-                    {theme === 'dark' ? '☀️' : '🌙'}
+                    <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+                    <span>{theme === 'dark' ? (lang === 'ar' ? 'نهاري' : 'Light') : (lang === 'ar' ? 'ليلي' : 'Dark')}</span>
                   </button>
+
                   <button
                     onClick={() => setScreen('settings')}
-                    className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm"
-                    title={tr(lang, 'settings')}
+                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-soft2 border border-line py-1.5 px-2 text-[11px] font-bold text-main active:scale-95 transition-transform"
                   >
-                    ⚙️
+                    <span>⚙️</span>
+                    <span>{lang === 'ar' ? 'ضبط' : 'Settings'}</span>
                   </button>
+
                   <button
                     onClick={() => {
                       try {
@@ -419,14 +430,15 @@ export default function App() {
                       } catch {}
                       setExited(true);
                     }}
-                    className="rounded-full bg-red-50 border border-red-200 px-2.5 py-2 text-sm font-bold text-red-600 active:scale-95 transition-transform"
-                    title={lang === 'ar' ? 'خروج' : 'Exit'}
+                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-red-50 border border-red-200 py-1.5 px-2 text-[11px] font-bold text-red-600 active:scale-95 transition-transform"
                   >
-                    🚪
+                    <span>🚪</span>
+                    <span>{lang === 'ar' ? 'خروج' : 'Exit'}</span>
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex items-center gap-2">
+                {/* الصف الثالث: شريط البحث + الميكروفون */}
+                <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <input
                       value={query}
@@ -545,10 +557,11 @@ export default function App() {
                 setAddPrefill('');
                 setShowAdd(true);
               }}
-              className="btn-gold fixed bottom-5 end-4 z-30 flex h-14 w-14 items-center justify-center rounded-full text-2xl font-light shadow-xl"
+              className="btn-gold fixed bottom-5 end-4 z-30 flex items-center gap-1.5 rounded-full px-4 py-3.5 text-base font-bold shadow-xl"
               style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
             >
-              ＋
+              <span className="text-xl leading-none">＋</span>
+              <span className="text-xs">{lang === 'ar' ? 'إضافة' : 'Add'}</span>
             </button>
           </>
         )}
