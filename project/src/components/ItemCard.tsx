@@ -15,9 +15,10 @@ interface Props {
   item: SavedItem;
   category?: Category;
   onDelete: (id: string) => void;
+  onTogglePin?: (item: SavedItem) => void;
 }
 
-export default function ItemCard({ item, category, onDelete }: Props) {
+export default function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
   const { t, lang } = useI18n();
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -61,7 +62,6 @@ export default function ItemCard({ item, category, onDelete }: Props) {
     window.speechSynthesis.speak(utterance);
   };
 
-  // Auto thumbnail for links (YouTube/TikTok direct, favicon fallback otherwise).
   const remoteThumb = thumbnailForUrl(item.url);
   const [tikTokThumb, setTikTokThumb] = useState<string | null>(null);
   useEffect(() => {
@@ -117,7 +117,7 @@ export default function ItemCard({ item, category, onDelete }: Props) {
   const showThumb = item.thumbBlob || (item.thumbUrl ?? (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined)));
 
   return (
-    <div className="card-3d rounded-2xl overflow-hidden animate-fade-in">
+    <div className={`card-3d rounded-2xl overflow-hidden animate-fade-in ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
       {showThumb && (
         <div className="relative h-28 bg-soft">
           {item.thumbBlob ? (
@@ -146,6 +146,17 @@ export default function ItemCard({ item, category, onDelete }: Props) {
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-sm font-bold text-main leading-snug line-clamp-2 flex-1">{title}</h3>
           <div className="flex items-center gap-1.5 shrink-0">
+            {onTogglePin && (
+              <button
+                onClick={() => onTogglePin(item)}
+                title={lang === 'ar' ? 'تثبيت في المفضلة' : 'Pin to top'}
+                className={`rounded-full px-2 py-0.5 text-xs font-bold transition-colors ${
+                  item.pinned ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-soft2 text-muted'
+                }`}
+              >
+                ⭐
+              </button>
+            )}
             <button
               onClick={toggleSpeak}
               title={lang === 'ar' ? 'استمع للمحتوى' : 'Listen'}
@@ -158,7 +169,7 @@ export default function ItemCard({ item, category, onDelete }: Props) {
             <button
               onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
               onBlur={() => setConfirming(false)}
-              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold transition-colors ${
                 confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
               }`}
             >
