@@ -68,7 +68,7 @@ export default function ActivationScreen({ prefillKey, onActivated, onToggleLang
               setError(false);
             }}
             onKeyDown={(e) => e.key === 'Enter' && !busy && submit()}
-            placeholder="PV-XXXX-XXXX"
+            placeholder="KT-XXXX-XXXX"
             className={`mt-4 w-full rounded-2xl bg-card border-2 px-4 py-3.5 text-center text-lg font-extrabold tracking-wider text-slate-950 placeholder:text-faint outline-none transition-colors ${
               error ? 'border-red-500' : 'border-line focus:border-sky-500'
             }`}
