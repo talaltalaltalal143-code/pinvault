@@ -33,7 +33,6 @@ import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/
 type Screen = 'home' | 'category' | 'settings';
 type Boot = 'loading' | 'activation' | 'eula' | 'ready';
 
-// دوال مساعدة لتحويل الصور وملفات PDF والتسجيلات الصوتية إلى صيغة قابلة للمشاركة والاستيراد
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -228,11 +227,10 @@ export default function App() {
     await reloadItems();
   };
 
-  // تصدير ومشاركة القسم بالكامل (روابط + صور + PDF + تسجيلات صوتية)
   const sharePack = async (cat: Category) => {
     if (packing) return;
     setPacking(true);
-    showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته للمشاركة...' : '⏳ Preparing folder & media...', 4000);
+    showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته للإرسال...' : '⏳ Preparing folder & media...', 4000);
 
     try {
       const catItems = items.filter((i) => i.categoryId === cat.id);
@@ -272,7 +270,7 @@ export default function App() {
           title: `KeepTavo — ${lang === 'ar' ? cat.nameAr : cat.nameEn}`,
           text:
             lang === 'ar'
-              ? `مجلد "${cat.nameAr}" من تطبيق KeepTavo (يحتوي على ${catItems.length} عنصر مع الصور والملفات)`
+              ? `قسم "${cat.nameAr}" من تطبيق KeepTavo (${catItems.length} عنصر مع الصور والملفات)`
               : `Folder "${cat.nameEn}" from KeepTavo (${catItems.length} items with media)`,
         });
       } else {
@@ -285,32 +283,30 @@ export default function App() {
         URL.revokeObjectURL(url);
         showNotice(
           lang === 'ar'
-            ? '✅ تم تنزيل ملف القسم الكامل، يمكنك إرساله الآن عبر واتساب'
+            ? '✅ تم تنزيل ملف القسم الكامل، أرسله الآن عبر واتساب'
             : '✅ Folder file downloaded! Send it via WhatsApp',
           4000
         );
       }
     } catch {
-      // في حال إلغاء المشاركة من المستخدم
     } finally {
       setPacking(false);
     }
   };
 
-  // استيراد قسم مُرسل من صديق أو أخ عبر واتساب أو أي تطبيق تواصل
   const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
     try {
-      showNotice(lang === 'ar' ? '⏳ جارٍ استيراد القسم والملفات...' : '⏳ Importing folder & media...', 4000);
+      showNotice(lang === 'ar' ? '⏳ جارٍ استلام القسم والملفات...' : '⏳ Receiving folder & media...', 4000);
       const text = await file.text();
       const pack = JSON.parse(text);
 
       if ((pack.app !== 'keeptavo-pack' && pack.app !== 'pinvault-pack') || !pack.category || !Array.isArray(pack.items)) {
         showNotice(
-          lang === 'ar' ? '⚠️ هذا الملف ليس مجلد KeepTavo صالحاً' : '⚠️ Invalid KeepTavo folder file',
+          lang === 'ar' ? '⚠️ هذا الملف ليس قسماً صالحاً من KeepTavo' : '⚠️ Invalid KeepTavo folder file',
           3500
         );
         return;
@@ -320,7 +316,7 @@ export default function App() {
       const newCat: Category = {
         id: newCatId,
         nameEn: pack.category.nameEn || 'Shared Folder',
-        nameAr: pack.category.nameAr || pack.category.nameEn || 'مجلد مشترك',
+        nameAr: pack.category.nameAr || pack.category.nameEn || 'قسم مستلم',
         icon: pack.category.icon || '📁',
         color: pack.category.color || '#0ea5e9',
         custom: true,
@@ -337,7 +333,7 @@ export default function App() {
           id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           categoryId: newCatId,
           type: raw.type || (audioBlob ? 'voice' : fileBlob ? 'file' : 'link'),
-          title: raw.title || 'عنصر مشترك',
+          title: raw.title || 'عنصر مستلم',
           url: raw.url,
           caption: raw.caption,
           phones: Array.isArray(raw.phones) ? raw.phones : [],
@@ -358,13 +354,13 @@ export default function App() {
       await reloadItems();
       showNotice(
         lang === 'ar'
-          ? `✅ تم استيراد قسم "${newCat.nameAr}" بكل ملفاته (${pack.items.length} عنصر)`
-          : `✅ Imported "${newCat.nameEn}" (${pack.items.length} items)`,
+          ? `✅ تم استلام قسم "${newCat.nameAr}" بكل ملفاته (${pack.items.length} عنصر)`
+          : `✅ Received "${newCat.nameEn}" (${pack.items.length} items)`,
         4000
       );
     } catch {
       showNotice(
-        lang === 'ar' ? '⚠️ تعذر قراءة الملف، تأكد أنه ملف مجلد KeepTavo' : '⚠️ Failed to import folder file',
+        lang === 'ar' ? '⚠️ تعذر قراءة الملف، تأكد أنه ملف قسم KeepTavo' : '⚠️ Failed to read folder file',
         3500
       );
     }
@@ -511,7 +507,6 @@ export default function App() {
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
               <div className="mx-auto max-w-md space-y-2">
-                {/* الصف الأول: شعار التطبيق + زر استيراد مجلد + تبديل اللغة */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
@@ -521,24 +516,14 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => importPackRef.current?.click()}
-                      className="rounded-full bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm active:scale-95 transition-transform"
-                      title={lang === 'ar' ? 'استيراد مجلد من صديق' : 'Import shared folder'}
-                    >
-                      {lang === 'ar' ? '📥 استيراد' : '📥 Import'}
-                    </button>
-                    <button
-                      onClick={toggleLang}
-                      className="rounded-full bg-blue-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white shadow-sm active:scale-95 transition-transform"
-                    >
-                      {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
-                    </button>
-                  </div>
+                  <button
+                    onClick={toggleLang}
+                    className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm active:scale-95 transition-transform"
+                  >
+                    {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
+                  </button>
                 </div>
 
-                {/* الصف الثاني: أزرار الخيارات مع التسمية النصية لكل أيقونة */}
                 <div className="flex items-center justify-between gap-1.5">
                   <button
                     onClick={() => setLargeText((v) => !v)}
@@ -580,7 +565,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* الصف الثالث: شريط البحث + الميكروفون */}
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <input
@@ -653,6 +637,7 @@ export default function App() {
                         onSharePack={sharePack}
                         onDeleteCategory={handleDeleteCategory}
                         onAddCustom={() => setShowNewCat(true)}
+                        onImportPack={() => importPackRef.current?.click()}
                       />
                     </>
                   )}
@@ -678,7 +663,7 @@ export default function App() {
                       disabled={packing}
                       className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 transition-transform disabled:opacity-50"
                     >
-                      {lang === 'ar' ? '📤 مشاركة القسم بالكامل' : '📤 Share Full Folder'}
+                      {lang === 'ar' ? '📤 إرسال القسم بالكامل' : '📤 Send Full Folder'}
                     </button>
                   </div>
 
