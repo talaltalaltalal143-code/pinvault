@@ -47,6 +47,7 @@ export default function App() {
   const [showNewCat, setShowNewCat] = useState(false);
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
+  const [largeText, setLargeText] = useState(() => localStorage.getItem('kt-large-text') === '1');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
   );
@@ -63,13 +64,17 @@ export default function App() {
   const t = useCallback((key: string) => tr(lang, key), [lang]);
   const i18n = useMemo(() => ({ lang, dir, t }), [lang, dir, t]);
 
+  useEffect(() => {
+    document.documentElement.style.fontSize = largeText ? '118%' : '100%';
+    localStorage.setItem('kt-large-text', largeText ? '1' : '0');
+  }, [largeText]);
+
   const reloadItems = useCallback(async () => {
     const [rows, cats] = await Promise.all([listItems(), getCategories()]);
     setItems(rows);
     setCategories(cats);
   }, []);
 
-  // Boot: license param activation → license check → EULA → ready.
   useEffect(() => {
     listenForInstallPrompt();
     (async () => {
@@ -101,7 +106,6 @@ export default function App() {
     })().catch(() => setBoot('activation'));
   }, [reloadItems]);
 
-  // Share target capture only (never auto-read user clipboard for privacy).
   useEffect(() => {
     if (boot !== 'ready') return;
     const shareTarget = readShareTargetParams();
@@ -146,6 +150,7 @@ export default function App() {
       phones: parsed.phones,
       whatsapp: parsed.whatsapp,
       mapUrl: parsed.mapUrl,
+      pinned: false,
       createdAt: Date.now(),
     };
     if (draft.file) {
@@ -178,6 +183,12 @@ export default function App() {
         setTimeout(() => setToast(''), 3000);
       }
     });
+  };
+
+  const handleTogglePin = async (target: SavedItem) => {
+    const updated: SavedItem = { ...target, pinned: !target.pinned };
+    setItems((prev) => prev.map((i) => (i.id === target.id ? updated : i)));
+    await putItem(updated);
   };
 
   const handleDelete = (id: string) => {
@@ -247,6 +258,8 @@ export default function App() {
       document.documentElement.classList.add('dark');
     }
   }, []);
+
+  const pinnedItems = useMemo(() => items.filter((i) => i.pinned), [items]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return items;
@@ -340,52 +353,63 @@ export default function App() {
         {screen !== 'settings' && (
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
-              <div className="flex items-center gap-2">
-                <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
-                <div className="flex-1 min-w-0">
-                  <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
-                  <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+              <div className="mx-auto max-w-md">
+                <div className="flex items-center gap-2">
+                  <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
+                  <div className="flex-1 min-w-0">
+                    <h1 className="text-sm font-bold text-main leading-tight">{tr(lang, 'appName')}</h1>
+                    <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+                  </div>
+                  <button
+                    onClick={() => setLargeText((v) => !v)}
+                    className={`rounded-full border px-2.5 py-2 text-xs font-extrabold active:scale-95 transition-transform ${
+                      largeText ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-soft2 border-line text-main'
+                    }`}
+                    title={lang === 'ar' ? 'تكبير الخط' : 'Large text'}
+                  >
+                    {lang === 'ar' ? 'أ+' : 'A+'}
+                  </button>
+                  <button
+                    onClick={toggleLang}
+                    className="rounded-full bg-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-md active:scale-95 transition-transform"
+                  >
+                    {lang === 'en' ? 'عربي' : 'EN'}
+                  </button>
+                  <button
+                    onClick={toggleTheme}
+                    className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm active:scale-95 transition-transform"
+                    title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                  >
+                    {theme === 'dark' ? '☀️' : '🌙'}
+                  </button>
+                  <button
+                    onClick={() => setScreen('settings')}
+                    className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm"
+                  >
+                    ⚙️
+                  </button>
                 </div>
-                <button
-                  onClick={toggleLang}
-                  className="rounded-full bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-md active:scale-95 transition-transform"
-                >
-                  {lang === 'en' ? 'عربي' : 'EN'}
-                </button>
-                <button
-                  onClick={toggleTheme}
-                  className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm active:scale-95 transition-transform"
-                  title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-                >
-                  {theme === 'dark' ? '☀️' : '🌙'}
-                </button>
-                <button
-                  onClick={() => setScreen('settings')}
-                  className="rounded-full bg-soft2 border border-line px-2.5 py-2 text-sm"
-                >
-                  ⚙️
-                </button>
-              </div>
 
-              <div className="mt-2.5 flex items-center gap-2">
-                <div className="relative flex-1">
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={tr(lang, 'searchPlaceholder')}
-                    className="w-full rounded-2xl bg-card border-2 border-line py-2.5 ps-10 pe-9 text-[13px] text-main placeholder:text-faint outline-none focus:border-sky-500 transition-colors"
-                  />
-                  <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-faint text-sm">🔍</span>
-                  {query && (
-                    <button
-                      onClick={() => setQuery('')}
-                      className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1"
-                    >
-                      ✕
-                    </button>
-                  )}
+                <div className="mt-2.5 flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={tr(lang, 'searchPlaceholder')}
+                      className="w-full rounded-2xl bg-card border-2 border-line py-2.5 ps-10 pe-9 text-[13px] text-main placeholder:text-faint outline-none focus:border-sky-500 transition-colors"
+                    />
+                    <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-faint text-sm">🔍</span>
+                    {query && (
+                      <button
+                        onClick={() => setQuery('')}
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <VoiceSearchMic onResult={setQuery} />
                 </div>
-                <VoiceSearchMic onResult={setQuery} />
               </div>
             </header>
 
@@ -407,19 +431,39 @@ export default function App() {
                             item={item}
                             category={categories.find((c) => c.id === item.categoryId)}
                             onDelete={handleDelete}
+                            onTogglePin={handleTogglePin}
                           />
                         ))
                       )}
                     </div>
                   ) : (
-                    <CategoryGrid
-                      categories={categories}
-                      counts={counts}
-                      onOpen={openCategory}
-                      onSharePack={sharePack}
-                      onDeleteCategory={handleDeleteCategory}
-                      onAddCustom={() => setShowNewCat(true)}
-                    />
+                    <>
+                      {pinnedItems.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-bold text-amber-600 flex items-center gap-1">
+                            <span>⭐</span> {lang === 'ar' ? 'المفضلة المثبتة' : 'Pinned Favorites'}
+                          </p>
+                          {pinnedItems.map((item) => (
+                            <ItemCard
+                              key={item.id}
+                              item={item}
+                              category={categories.find((c) => c.id === item.categoryId)}
+                              onDelete={handleDelete}
+                              onTogglePin={handleTogglePin}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <CategoryGrid
+                        categories={categories}
+                        counts={counts}
+                        onOpen={openCategory}
+                        onSharePack={sharePack}
+                        onDeleteCategory={handleDeleteCategory}
+                        onAddCustom={() => setShowNewCat(true)}
+                      />
+                    </>
                   )}
                 </>
               )}
@@ -446,7 +490,15 @@ export default function App() {
                   ) : (
                     items
                       .filter((i) => i.categoryId === openCat.id)
-                      .map((item) => <ItemCard key={item.id} item={item} category={openCat} onDelete={handleDelete} />)
+                      .map((item) => (
+                        <ItemCard
+                          key={item.id}
+                          item={item}
+                          category={openCat}
+                          onDelete={handleDelete}
+                          onTogglePin={handleTogglePin}
+                        />
+                      ))
                   )}
                 </div>
               )}
