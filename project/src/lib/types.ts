@@ -27,6 +27,7 @@ export interface SavedItem {
   fileName?: string;
   fileType?: string;
   audioBlob?: Blob;
+  pinned?: boolean;
   createdAt: number;
 }
 
