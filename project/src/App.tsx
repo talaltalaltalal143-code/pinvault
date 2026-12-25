@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, LicenseRecord, SavedItem } from '@/lib/types';
 import { MAX_FILE_BYTES } from '@/lib/types';
 import { I18nContext, tr, type Lang } from '@/lib/i18n';
@@ -33,6 +33,21 @@ import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/
 type Screen = 'home' | 'category' | 'settings';
 type Boot = 'loading' | 'activation' | 'eula' | 'ready';
 
+// دوال مساعدة لتحويل الصور وملفات PDF والتسجيلات الصوتية إلى صيغة قابلة للمشاركة والاستيراد
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function base64ToBlob(dataUrl: string): Promise<Blob> {
+  const res = await fetch(dataUrl);
+  return res.blob();
+}
+
 export default function App() {
   const [boot, setBoot] = useState<Boot>('loading');
   const [lang, setLang] = useState<Lang>('en');
@@ -48,6 +63,8 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
   const [exited, setExited] = useState(false);
+  const [packing, setPacking] = useState(false);
+  const importPackRef = useRef<HTMLInputElement>(null);
   const [largeText, setLargeText] = useState(() => localStorage.getItem('kt-large-text') === '1');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
@@ -139,6 +156,11 @@ export default function App() {
     document.documentElement.dir = dir;
   }, [lang, dir]);
 
+  const showNotice = (msg: string, duration = 2500) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), duration);
+  };
+
   const handleSave = (draft: ItemDraft) => {
     const parsed = extract(draft.text);
     const item: SavedItem = {
@@ -156,8 +178,7 @@ export default function App() {
     };
     if (draft.file) {
       if (draft.file.size > MAX_FILE_BYTES) {
-        setToast(tr(lang, 'fileTooLarge'));
-        setTimeout(() => setToast(''), 5000);
+        showNotice(tr(lang, 'fileTooLarge'), 5000);
         return;
       }
       item.fileBlob = draft.file;
@@ -171,8 +192,7 @@ export default function App() {
     setItems((prev) => [item, ...prev]);
     setShowAdd(false);
     setAddPrefill('');
-    setToast(tr(lang, 'saved'));
-    setTimeout(() => setToast(''), 2000);
+    showNotice(tr(lang, 'saved'), 2000);
 
     putItem(item).catch((e: unknown) => {
       const err = e as { name?: string };
@@ -180,8 +200,7 @@ export default function App() {
       if (err?.name === 'QuotaExceededError') {
         setQuotaError(true);
       } else {
-        setToast('⚠️ ' + tr(lang, 'saveFailed'));
-        setTimeout(() => setToast(''), 3000);
+        showNotice('⚠️ ' + tr(lang, 'saveFailed'), 3000);
       }
     });
   };
@@ -209,38 +228,145 @@ export default function App() {
     await reloadItems();
   };
 
+  // تصدير ومشاركة القسم بالكامل (روابط + صور + PDF + تسجيلات صوتية)
   const sharePack = async (cat: Category) => {
-    const catItems = items.filter((i) => i.categoryId === cat.id);
-    const pack = {
-      app: 'keeptavo-pack',
-      version: 1,
-      category: { nameEn: cat.nameEn, nameAr: cat.nameAr, icon: cat.icon },
-      items: catItems.map((i) => ({
-        title: i.title,
-        url: i.url,
-        caption: i.caption,
-        phones: i.phones,
-        mapUrl: i.mapUrl,
-        createdAt: i.createdAt,
-      })),
-    };
-    const payload = JSON.stringify(pack, null, 2);
-    const name = lang === 'ar' ? cat.nameAr : cat.nameEn;
+    if (packing) return;
+    setPacking(true);
+    showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته للمشاركة...' : '⏳ Preparing folder & media...', 4000);
+
     try {
-      if (navigator.canShare?.({ files: [new File([payload], 'x.json', { type: 'application/json' })] })) {
-        const file = new File([payload], `${name.replace(/\s+/g, '-')}.keeptavo.json`, { type: 'application/json' });
-        await navigator.share({ files: [file], title: `KeepTavo — ${name}` });
+      const catItems = items.filter((i) => i.categoryId === cat.id);
+      const packedItems = await Promise.all(
+        catItems.map(async (i) => ({
+          type: i.type,
+          title: i.title,
+          url: i.url,
+          caption: i.caption,
+          phones: i.phones,
+          whatsapp: i.whatsapp,
+          mapUrl: i.mapUrl,
+          thumbUrl: i.thumbUrl,
+          fileName: i.fileName,
+          fileType: i.fileType,
+          fileData: i.fileBlob ? await blobToBase64(i.fileBlob) : undefined,
+          audioData: i.audioBlob ? await blobToBase64(i.audioBlob) : undefined,
+          createdAt: i.createdAt,
+        }))
+      );
+
+      const pack = {
+        app: 'keeptavo-pack',
+        version: 2,
+        category: { nameEn: cat.nameEn, nameAr: cat.nameAr, icon: cat.icon, color: cat.color },
+        items: packedItems,
+      };
+
+      const payload = JSON.stringify(pack);
+      const name = (lang === 'ar' ? cat.nameAr : cat.nameEn).replace(/\s+/g, '-');
+      const fileName = `${name}.keeptavo.json`;
+      const file = new File([payload], fileName, { type: 'application/json' });
+
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `KeepTavo — ${lang === 'ar' ? cat.nameAr : cat.nameEn}`,
+          text:
+            lang === 'ar'
+              ? `مجلد "${cat.nameAr}" من تطبيق KeepTavo (يحتوي على ${catItems.length} عنصر مع الصور والملفات)`
+              : `Folder "${cat.nameEn}" from KeepTavo (${catItems.length} items with media)`,
+        });
+      } else {
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        showNotice(
+          lang === 'ar'
+            ? '✅ تم تنزيل ملف القسم الكامل، يمكنك إرساله الآن عبر واتساب'
+            : '✅ Folder file downloaded! Send it via WhatsApp',
+          4000
+        );
+      }
+    } catch {
+      // في حال إلغاء المشاركة من المستخدم
+    } finally {
+      setPacking(false);
+    }
+  };
+
+  // استيراد قسم مُرسل من صديق أو أخ عبر واتساب أو أي تطبيق تواصل
+  const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      showNotice(lang === 'ar' ? '⏳ جارٍ استيراد القسم والملفات...' : '⏳ Importing folder & media...', 4000);
+      const text = await file.text();
+      const pack = JSON.parse(text);
+
+      if ((pack.app !== 'keeptavo-pack' && pack.app !== 'pinvault-pack') || !pack.category || !Array.isArray(pack.items)) {
+        showNotice(
+          lang === 'ar' ? '⚠️ هذا الملف ليس مجلد KeepTavo صالحاً' : '⚠️ Invalid KeepTavo folder file',
+          3500
+        );
         return;
       }
-      await navigator.share?.({ title: `KeepTavo — ${name}`, text: payload });
+
+      const newCatId = `cat-shared-${Date.now()}`;
+      const newCat: Category = {
+        id: newCatId,
+        nameEn: pack.category.nameEn || 'Shared Folder',
+        nameAr: pack.category.nameAr || pack.category.nameEn || 'مجلد مشترك',
+        icon: pack.category.icon || '📁',
+        color: pack.category.color || '#0ea5e9',
+        custom: true,
+        order: 100 + (Date.now() % 1000),
+      };
+
+      await addCustomCategory(newCat);
+
+      for (const raw of pack.items) {
+        const fileBlob = raw.fileData ? await base64ToBlob(raw.fileData) : undefined;
+        const audioBlob = raw.audioData ? await base64ToBlob(raw.audioData) : undefined;
+
+        const restoredItem: SavedItem = {
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          categoryId: newCatId,
+          type: raw.type || (audioBlob ? 'voice' : fileBlob ? 'file' : 'link'),
+          title: raw.title || 'عنصر مشترك',
+          url: raw.url,
+          caption: raw.caption,
+          phones: Array.isArray(raw.phones) ? raw.phones : [],
+          whatsapp: raw.whatsapp,
+          mapUrl: raw.mapUrl,
+          thumbUrl: raw.thumbUrl,
+          fileBlob,
+          fileName: raw.fileName,
+          fileType: raw.fileType,
+          thumbBlob: fileBlob && raw.fileType?.startsWith('image/') ? fileBlob : undefined,
+          audioBlob,
+          pinned: false,
+          createdAt: raw.createdAt || Date.now(),
+        };
+        await putItem(restoredItem);
+      }
+
+      await reloadItems();
+      showNotice(
+        lang === 'ar'
+          ? `✅ تم استيراد قسم "${newCat.nameAr}" بكل ملفاته (${pack.items.length} عنصر)`
+          : `✅ Imported "${newCat.nameEn}" (${pack.items.length} items)`,
+        4000
+      );
     } catch {
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name.replace(/\s+/g, '-')}.keeptavo.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      showNotice(
+        lang === 'ar' ? '⚠️ تعذر قراءة الملف، تأكد أنه ملف مجلد KeepTavo' : '⚠️ Failed to import folder file',
+        3500
+      );
     }
   };
 
@@ -362,6 +488,14 @@ export default function App() {
   return (
     <I18nContext.Provider value={i18n}>
       <div className="min-h-dvh bg-app">
+        <input
+          ref={importPackRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={handleImportPackFile}
+        />
+
         {screen === 'settings' && license && (
           <SettingsScreen
             license={license}
@@ -377,7 +511,7 @@ export default function App() {
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
               <div className="mx-auto max-w-md space-y-2">
-                {/* الصف الأول: شعار التطبيق + أزرار التحكم مع أسمائها الواضحة */}
+                {/* الصف الأول: شعار التطبيق + زر استيراد مجلد + تبديل اللغة */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
@@ -387,12 +521,21 @@ export default function App() {
                     </div>
                   </div>
 
-                  <button
-                    onClick={toggleLang}
-                    className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm active:scale-95 transition-transform"
-                  >
-                    {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => importPackRef.current?.click()}
+                      className="rounded-full bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm active:scale-95 transition-transform"
+                      title={lang === 'ar' ? 'استيراد مجلد من صديق' : 'Import shared folder'}
+                    >
+                      {lang === 'ar' ? '📥 استيراد' : '📥 Import'}
+                    </button>
+                    <button
+                      onClick={toggleLang}
+                      className="rounded-full bg-blue-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white shadow-sm active:scale-95 transition-transform"
+                    >
+                      {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* الصف الثاني: أزرار الخيارات مع التسمية النصية لكل أيقونة */}
@@ -518,16 +661,27 @@ export default function App() {
 
               {screen === 'category' && openCat && (
                 <div className="space-y-3">
-                  <button
-                    onClick={() => {
-                      setScreen('home');
-                      setOpenCategoryId(null);
-                      setQuery('');
-                    }}
-                    className="rounded-xl bg-soft2 px-3 py-2 text-[13px] font-semibold text-main"
-                  >
-                    ‹ {tr(lang, 'back')}
-                  </button>
+                  <div className="flex items-center justify-between">
+                    <button
+                      onClick={() => {
+                        setScreen('home');
+                        setOpenCategoryId(null);
+                        setQuery('');
+                      }}
+                      className="rounded-xl bg-soft2 px-3 py-2 text-[13px] font-semibold text-main"
+                    >
+                      ‹ {tr(lang, 'back')}
+                    </button>
+
+                    <button
+                      onClick={() => sharePack(openCat)}
+                      disabled={packing}
+                      className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 transition-transform disabled:opacity-50"
+                    >
+                      {lang === 'ar' ? '📤 مشاركة القسم بالكامل' : '📤 Share Full Folder'}
+                    </button>
+                  </div>
+
                   <div className="flex items-center gap-2.5">
                     <span className="text-2xl">{openCat.icon}</span>
                     <h2 className="text-base font-bold text-main">{categoryDisplayName(openCat, lang)}</h2>
