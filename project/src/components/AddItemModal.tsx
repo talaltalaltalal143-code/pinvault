@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, ItemType } from '@/lib/types';
 import { MAX_FILE_BYTES } from '@/lib/types';
 import { useI18n } from '@/lib/i18n';
-import { autoCategorize, extract } from '@/lib/extract';
+import { autoCategorize, categoryDisplayName, extract } from '@/lib/extract';
 import { compressImage, startVoiceRecorder, type VoiceRecorderHandle } from '@/lib/media';
 
 interface Props {
@@ -23,7 +23,7 @@ export interface ItemDraft {
 }
 
 export default function AddItemModal({ categories, defaultCategoryId, initialText, onClose, onSave }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [text, setText] = useState(initialText || '');
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(defaultCategoryId || '');
@@ -35,28 +35,15 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
   const recorderRef = useRef<VoiceRecorderHandle | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-suggested category from the pasted/shared text (highlighted in the grid).
   const suggestedId = useMemo(() => {
     if (defaultCategoryId) return defaultCategoryId;
     if (!text.trim()) return null;
     return autoCategorize(text);
   }, [text, defaultCategoryId]);
 
-  // Keep selection following the suggestion until the user taps a box themselves.
   useEffect(() => {
     if (suggestedId) setCategoryId(suggestedId);
   }, [suggestedId]);
-
-  useEffect(() => {
-    if (!initialText) {
-      navigator.clipboard?.readText
-        ?.()
-        .then((clip) => {
-          if (clip && clip.trim()) setText(clip.trim());
-        })
-        .catch(() => {});
-    }
-  }, [initialText]);
 
   const parsed = extract(text);
   const detectedType: ItemType = audioBlob ? 'voice' : file ? 'file' : parsed.url || parsed.mapUrl || parsed.phones.length ? 'link' : 'note';
@@ -110,14 +97,15 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
 
   return (
     <div className="min-h-dvh bg-app">
-      <header className="sticky top-0 z-10 bg-app border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5 flex items-center justify-between">
-        <h2 className="text-base font-bold text-main">➕ {t('addTitle')}</h2>
-        <button onClick={onClose} className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body">
-          ✕ {t('cancel')}
-        </button>
+      <header className="sticky top-0 z-10 bg-app border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
+        <div className="mx-auto max-w-md flex items-center justify-between">
+          <h2 className="text-base font-bold text-main">➕ {t('addTitle')}</h2>
+          <button onClick={onClose} className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body">
+            ✕ {t('cancel')}
+          </button>
+        </div>
       </header>
-      <div className="p-4 pb-10">
-
+      <div className="mx-auto max-w-md p-4 pb-10">
         <button
           onClick={() => {
             navigator.clipboard
@@ -185,7 +173,7 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
               >
                 <span className="text-lg leading-none">{c.icon}</span>
                 <span className={`text-[10px] font-semibold leading-tight line-clamp-2 ${selected ? 'text-sky-700' : 'text-body'}`}>
-                  {c.nameEn}
+                  {categoryDisplayName(c, lang)}
                 </span>
                 {isSuggested && (
                   <span className="absolute -top-1.5 end-1 rounded-full bg-sky-500 px-1.5 py-px text-[8px] font-bold text-white">✨</span>
