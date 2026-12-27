@@ -77,7 +77,6 @@ export default function App() {
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
   );
 
-  // إدارة الأرقام السرية للأقسام
   const [lockedMap, setLockedMap] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem('kt-cat-pins') || '{}') as Record<string, string>;
