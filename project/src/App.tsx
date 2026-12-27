@@ -297,37 +297,33 @@ export default function App() {
     }
   };
 
-  // مشاركة ذكية: ترسل الملف مباشرة على الهواتف والآيباد، وتنزّل الملف + تفتح نافذة مشاركة ويندوز على الكمبيوتر
   const handleUniversalShare = async () => {
     if (!readyPack) return;
 
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
-      try {
-        if (navigator.canShare?.({ files: [readyPack.file] })) {
+      // 1. على الهواتف والآيباد: إرسال الملف مباشرة مع القائمة
+      if (navigator.canShare?.({ files: [readyPack.file] })) {
+        try {
           await navigator.share({
             files: [readyPack.file],
             title: `KeepTavo — ${readyPack.catName}`,
             text: lang === 'ar' ? `قسم "${readyPack.catName}" من KeepTavo` : `KeepTavo Folder: ${readyPack.catName}`,
           });
           return;
+        } catch (err: unknown) {
+          if ((err as { name?: string })?.name === 'AbortError') return;
         }
-      } catch (err: unknown) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
       }
 
-      // على كمبيوتر Windows: تنزيل ملف القسم تلقائياً + فتح نافذة مشاركة برامج التواصل
-      const a = document.createElement('a');
-      a.href = readyPack.downloadUrl;
-      a.download = readyPack.fileName;
-      a.click();
-
+      // 2. على كمبيوتر Windows: فتح نافذة مشاركة برامج التواصل فوراً دون حظر من المتصفح
       try {
         await navigator.share({
           title: `KeepTavo — ${readyPack.catName}`,
           text:
             lang === 'ar'
-              ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر) — مرفق ملف القسم: ${readyPack.fileName}`
-              : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items) — File: ${readyPack.fileName}`,
+              ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر)`
+              : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`,
+          url: window.location.origin,
         });
         return;
       } catch (err: unknown) {
@@ -335,6 +331,7 @@ export default function App() {
       }
     }
 
+    // خيار احتياطي في حال عدم دعم المتصفح للمشاركة إطلاقاً
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
