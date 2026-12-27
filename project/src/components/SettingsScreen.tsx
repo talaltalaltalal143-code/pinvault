@@ -21,6 +21,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
   const [transferToken, setTransferToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showCompat, setShowCompat] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [persistent, setPersistent] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
@@ -41,7 +42,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pinvault-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `keeptavo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupMsg(t('backupDone'));
@@ -77,6 +78,23 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
       </header>
 
       <div className="mx-auto max-w-md space-y-3 p-4">
+        {/* Quick Guide Button */}
+        <button
+          onClick={() => setShowGuide(true)}
+          className="card-3d w-full rounded-2xl p-3.5 flex items-center gap-3 text-start border-2 border-sky-400/40 bg-sky-50/40"
+        >
+          <span className="text-xl">📘</span>
+          <div className="flex-1">
+            <p className="text-[13px] font-bold text-main">
+              {lang === 'ar' ? 'دليل الاستخدام السريع (4 خطوات)' : 'Quick Start Guide (4 Easy Steps)'}
+            </p>
+            <p className="text-[11px] text-muted">
+              {lang === 'ar' ? 'شرح مبسط للكبار والصغار — يعمل بدون إنترنت' : 'Simple guide for all ages — works offline'}
+            </p>
+          </div>
+          <span className="text-faint">›</span>
+        </button>
+
         {/* Language */}
         <div className="card-3d rounded-2xl p-3.5 flex items-center gap-3">
           <span className="text-xl">🌐</span>
@@ -194,6 +212,87 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
       </div>
 
       {showCompat && <CompatSheet onClose={() => setShowCompat(false)} />}
+      {showGuide && <QuickGuideSheet onClose={() => setShowGuide(false)} />}
+    </div>
+  );
+}
+
+function QuickGuideSheet({ onClose }: { onClose: () => void }) {
+  const { lang } = useI18n();
+  const isAr = lang === 'ar';
+
+  const steps = isAr
+    ? [
+        {
+          icon: '➕',
+          title: '1. حفظ أي ملف أو رابط أو محاضرة',
+          desc: 'اضغط الزر الذهبي (＋ إضافة) في الأسفل، اختر أي ملف (حتى 256MB) أو الصق رابطاً أو سجّل محاضرة صوتية (حتى ساعتين) ثم اضغط حفظ.',
+        },
+        {
+          icon: '🎙️',
+          title: '2. البحث والاستماع بالصوت',
+          desc: 'اضغط أيقونة الميكروفون للبحث بصوتك، أو اضغط زر (🔊 استمع) داخل أي بطاقة ليقرأها التطبيق بصوت واضح بدون إنترنت.',
+        },
+        {
+          icon: '📤',
+          title: '3. إرسال ملف واحد أو قسم كامل',
+          desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل بكل محتوياته اضغط (📤 إرسال) على بطاقة القسم.',
+        },
+        {
+          icon: '📥',
+          title: '4. استلام قسم من صديق',
+          desc: 'احفظ ملف القسم الواصل على جهازك، ثم اضغط مربع (📥 استلام قسم) الأخضر في الشاشة الرئيسية واختر الملف ليظهر المجلد فوراً.',
+        },
+      ]
+    : [
+        {
+          icon: '➕',
+          title: '1. Save Files, Links & Voice Lectures',
+          desc: 'Tap the gold (＋ Add) button at the bottom, attach any file (up to 256MB), paste a link, or record a voice lecture (up to 2 hours), then tap Save.',
+        },
+        {
+          icon: '🎙️',
+          title: '2. Voice Search & Audio Playback',
+          desc: 'Tap the microphone to search by voice, or tap (🔊 Listen) on any card to hear it read aloud clearly offline.',
+        },
+        {
+          icon: '📤',
+          title: '3. Send One File or an Entire Folder',
+          desc: 'To send a single file in its original format, tap (📤 Send Item) on the card. To send a whole folder with all media, tap (📤 Send) on the folder card.',
+        },
+        {
+          icon: '📥',
+          title: '4. Receive a Shared Folder',
+          desc: 'Save the received folder file to your device, tap the green (📥 Receive Folder) box on the home screen, and select the file.',
+        },
+      ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 animate-fade-in sm:items-center">
+      <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card border border-line p-5 pb-9 animate-slide-up sm:rounded-3xl sm:pb-5">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-bold text-main">
+            📘 {isAr ? 'دليل الاستخدام السريع' : 'Quick Start Guide'}
+          </h2>
+          <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
+            ✕
+          </button>
+        </div>
+        <div className="space-y-2.5">
+          {steps.map((s) => (
+            <div key={s.title} className="rounded-2xl bg-soft border border-line p-3.5">
+              <p className="text-xs font-bold text-main flex items-center gap-1.5">
+                <span className="text-base">{s.icon}</span>
+                <span>{s.title}</span>
+              </p>
+              <p className="mt-1 text-xs text-muted leading-relaxed">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+        <button onClick={onClose} className="btn-gold mt-4 w-full rounded-2xl py-3 text-sm font-bold">
+          {isAr ? 'فهمت، شكراً' : 'Got it, Thanks'}
+        </button>
+      </div>
     </div>
   );
 }
