@@ -56,7 +56,7 @@ export default function CategoryGrid({
       {sortedCategories.map((cat) => {
         const isConfirming = confirmId === cat.id;
         const isPinned = pinnedCats.includes(cat.id);
-        const isLocked = Boolean(lockedMap[cat.id] || cat.pinHash);
+        const isLocked = Boolean(lockedMap?.[cat.id] || cat.pinHash);
         return (
           <div
             key={cat.id}
@@ -66,9 +66,13 @@ export default function CategoryGrid({
             style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
           >
             {/* أزرار القفل والنجمة في الزاوية العلوية */}
-            <div className="absolute top-2.5 end-2.5 z-10 flex items-center gap-1">
+            <div className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1">
               <button
-                onClick={() => onToggleLock(cat)}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleLock?.(cat);
+                }}
                 title={
                   isLocked
                     ? lang === 'ar'
@@ -81,26 +85,30 @@ export default function CategoryGrid({
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
                   isLocked
                     ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-soft2/80 text-muted hover:bg-rose-100'
+                    : 'bg-soft2/90 text-muted hover:bg-rose-100'
                 }`}
               >
                 {isLocked ? '🔒' : '🔓'}
               </button>
 
               <button
-                onClick={() => togglePinCat(cat.id)}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePinCat(cat.id);
+                }}
                 title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
                   isPinned
                     ? 'bg-amber-400 text-slate-950 shadow-sm'
-                    : 'bg-soft2/80 text-muted hover:bg-amber-100'
+                    : 'bg-soft2/90 text-muted hover:bg-amber-100'
                 }`}
               >
                 ⭐
               </button>
             </div>
 
-            <button onClick={() => onOpen(cat.id)} className="w-full text-start">
+            <button type="button" onClick={() => onOpen(cat.id)} className="w-full text-start">
               <div
                 className="flex h-10 w-10 items-center justify-center rounded-xl text-2xl"
                 style={{ background: `${cat.color}26`, boxShadow: `0 3px 8px ${cat.color}30` }}
@@ -121,6 +129,7 @@ export default function CategoryGrid({
 
             <div className="mt-2.5 pt-2 border-t border-line/60 flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => onSharePack(cat)}
                 className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-blue-50 border border-blue-200 py-1.5 px-1.5 text-[11px] font-bold text-blue-700 active:scale-95 transition-transform"
               >
@@ -129,6 +138,7 @@ export default function CategoryGrid({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   if (isConfirming) {
                     onDeleteCategory(cat.id);
@@ -153,6 +163,7 @@ export default function CategoryGrid({
       })}
 
       <button
+        type="button"
         onClick={onAddCustom}
         className="card-3d flex flex-col justify-between rounded-2xl p-3 text-start border-2 border-dashed border-line bg-soft"
       >
@@ -168,6 +179,7 @@ export default function CategoryGrid({
       </button>
 
       <button
+        type="button"
         onClick={onImportPack}
         className="card-3d flex flex-col justify-between rounded-2xl p-3 text-start border-2 border-dashed border-emerald-400/70 bg-emerald-50/40"
       >
