@@ -141,18 +141,44 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
 
+  const triggerDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    setShareNote(
+      lang === 'ar'
+        ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل'
+        : '✅ File downloaded! Attach it in WhatsApp or email'
+    );
+    setTimeout(() => setShareNote(''), 4500);
+  };
+
   const shareSingleItem = async () => {
     const blobToSend = item.fileBlob || item.audioBlob;
     if (blobToSend) {
       const defaultName = item.audioBlob
         ? `${title.replace(/\s+/g, '_')}.webm`
         : item.fileName || `${title.replace(/\s+/g, '_')}`;
+      const lower = defaultName.toLowerCase();
+      const isOffice = /\.(doc|docx|xls|xlsx|ppt|pptx|zip|rar)$/.test(lower);
+
+      // ملفات الأوفيس والمضغوطة تُنزّل مباشرة لأن المتصفحات تحظر مشاركتها عبر Web Share
+      if (isOffice) {
+        triggerDownload(blobToSend, defaultName);
+        return;
+      }
+
       const fileToShare = new File([blobToSend], defaultName, {
         type: blobToSend.type || item.fileType || 'application/octet-stream',
       });
 
-      // 1. محاولة المشاركة المباشرة عبر تطبيقات الجهاز (تعمل على الهاتف والآيباد)
-      if (typeof navigator !== 'undefined' && navigator.share) {
+      if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files: [fileToShare] })) {
         try {
           await navigator.share({
             files: [fileToShare],
@@ -165,26 +191,10 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
         }
       }
 
-      // 2. خطة بديلة فورية للكمبيوتر (Windows/Mac): تنزيل الملف مباشرة لإرفاقه في واتساب أو البريد
-      const url = URL.createObjectURL(blobToSend);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = defaultName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-      setShareNote(
-        lang === 'ar'
-          ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل'
-          : '✅ File downloaded! Attach it in WhatsApp or email'
-      );
-      setTimeout(() => setShareNote(''), 4000);
+      triggerDownload(blobToSend, defaultName);
       return;
     }
 
-    // مشاركة الروابط أو النصوص
     const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
