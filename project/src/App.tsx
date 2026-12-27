@@ -63,6 +63,7 @@ export default function App() {
   const [quotaError, setQuotaError] = useState(false);
   const [exited, setExited] = useState(false);
   const [packing, setPacking] = useState(false);
+  const [showDesktopApps, setShowDesktopApps] = useState(false);
   const [readyPack, setReadyPack] = useState<{
     catName: string;
     fileName: string;
@@ -239,6 +240,7 @@ export default function App() {
   const sharePack = async (cat: Category) => {
     if (packing) return;
     setPacking(true);
+    setShowDesktopApps(false);
     showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته...' : '⏳ Preparing folder & media...', 2000);
 
     try {
@@ -295,34 +297,20 @@ export default function App() {
     if (readyPack) {
       URL.revokeObjectURL(readyPack.downloadUrl);
       setReadyPack(null);
+      setShowDesktopApps(false);
     }
   };
 
   const handleUniversalShare = async () => {
     if (!readyPack) return;
 
-    if (typeof navigator !== 'undefined' && 'share' in navigator) {
-      if (navigator.canShare?.({ files: [readyPack.file] })) {
-        try {
-          await navigator.share({
-            files: [readyPack.file],
-            title: `KeepTavo — ${readyPack.catName}`,
-            text: lang === 'ar' ? `قسم "${readyPack.catName}" من KeepTavo` : `KeepTavo Folder: ${readyPack.catName}`,
-          });
-          return;
-        } catch (err: unknown) {
-          if ((err as { name?: string })?.name === 'AbortError') return;
-        }
-      }
-
+    // 1. على الهواتف والآيباد: فتح قائمة تطبيقات الهاتف مع إرفاق الملف مباشرة
+    if (/android|iphone|ipad|ipod/i.test(navigator.userAgent) && navigator.canShare?.({ files: [readyPack.file] })) {
       try {
         await navigator.share({
+          files: [readyPack.file],
           title: `KeepTavo — ${readyPack.catName}`,
-          text:
-            lang === 'ar'
-              ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر)`
-              : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`,
-          url: window.location.origin,
+          text: lang === 'ar' ? `قسم "${readyPack.catName}" من KeepTavo` : `KeepTavo Folder: ${readyPack.catName}`,
         });
         return;
       } catch (err: unknown) {
@@ -330,10 +318,12 @@ export default function App() {
       }
     }
 
+    // 2. على الكمبيوتر: تنزيل الملف تلقائياً + إظهار أزرار برامج التواصل مباشرة داخل النافذة
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
     a.click();
+    setShowDesktopApps(true);
   };
 
   const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -524,6 +514,14 @@ export default function App() {
       </I18nContext.Provider>
     );
   }
+
+  const shareMessage = readyPack
+    ? encodeURIComponent(
+        lang === 'ar'
+          ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر)`
+          : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`
+      )
+    : '';
 
   return (
     <I18nContext.Provider value={i18n}>
@@ -777,6 +775,43 @@ export default function App() {
                       : 'Share via Any App / Messaging'}
                   </span>
                 </button>
+
+                {showDesktopApps && (
+                  <div className="rounded-2xl bg-soft border border-line p-3 space-y-2 animate-fade-in">
+                    <p className="text-[11px] font-bold text-emerald-700">
+                      {lang === 'ar'
+                        ? '✅ تم تنزيل الملف! اختر البرنامج لإرساله الآن:'
+                        : '✅ File downloaded! Choose an app to send it:'}
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <a
+                        href={`https://whatsapp.com{shareMessage}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="flex flex-col items-center justify-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 py-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <span className="text-base">💬</span>
+                        <span>WhatsApp</span>
+                      </a>
+                      <a
+                        href={`https://t.me{encodeURIComponent(window.location.origin)}&text=${shareMessage}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="flex flex-col items-center justify-center gap-1 rounded-xl bg-sky-50 border border-sky-200 py-2 text-[11px] font-bold text-sky-700 hover:bg-sky-100"
+                      >
+                        <span className="text-base">✈️</span>
+                        <span>Telegram</span>
+                      </a>
+                      <a
+                        href={`mailto:?subject=${encodeURIComponent('KeepTavo: ' + readyPack.catName)}&body=${shareMessage}`}
+                        className="flex flex-col items-center justify-center gap-1 rounded-xl bg-amber-50 border border-amber-200 py-2 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                      >
+                        <span className="text-base">📧</span>
+                        <span>Email</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 <a
                   href={readyPack.downloadUrl}
