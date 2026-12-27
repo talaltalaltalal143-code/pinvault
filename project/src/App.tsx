@@ -67,7 +67,7 @@ export default function App() {
     catName: string;
     fileName: string;
     count: number;
-    file: File;
+    shareFile: File;
     downloadUrl: string;
   } | null>(null);
 
@@ -271,9 +271,10 @@ export default function App() {
       const payload = JSON.stringify(pack);
       const displayName = lang === 'ar' ? cat.nameAr : cat.nameEn;
       const safeName = displayName.replace(/\s+/g, '-');
-      const fileName = `${safeName}.keeptavo.json`;
-      const blob = new Blob([payload], { type: 'application/json' });
-      const file = new File([blob], fileName, { type: 'application/json' });
+      // استخدام امتداد .keeptavo.txt بصيغة text/plain لأن أندرويد وآيفون يقبلان مشاركته مع كل التطبيقات
+      const fileName = `${safeName}.keeptavo.txt`;
+      const blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
+      const shareFile = new File([blob], fileName, { type: 'text/plain' });
       const downloadUrl = URL.createObjectURL(blob);
 
       setToast('');
@@ -281,7 +282,7 @@ export default function App() {
         catName: displayName,
         fileName,
         count: catItems.length,
-        file,
+        shareFile,
         downloadUrl,
       });
     } catch {
@@ -298,45 +299,58 @@ export default function App() {
     }
   };
 
-  // استدعاء نفس نافذة مشاركة النظام (Windows Share / Mobile Share) مباشرة في لحظة الضغطة
-  const handleSystemShare = () => {
+  // مشاركة مضمونة عبر جميع تطبيقات الهاتف والكمبيوتر
+  const handleSystemShare = async () => {
     if (!readyPack) return;
 
     const shareTitle = `KeepTavo — ${readyPack.catName}`;
     const shareText =
       lang === 'ar'
-        ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر) — اسم الملف: ${readyPack.fileName}`
-        : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items) — File: ${readyPack.fileName}`;
+        ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر)`
+        : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
-      // على الهواتف والآيباد التي تدعم إرفاق الملف مباشرة
-      if (/android|iphone|ipad|ipod/i.test(navigator.userAgent) && navigator.canShare?.({ files: [readyPack.file] })) {
-        navigator
-          .share({
-            files: [readyPack.file],
-            title: shareTitle,
-            text: shareText,
-          })
-          .catch(() => {});
-        return;
-      }
-
-      // على كمبيوتر Windows: استدعاء نفس شاشة مشاركة ويندوز الظاهرة في زر إرسال الملف الفردي فوراً
-      navigator
-        .share({
+      // 1. محاولة مشاركة الملف مباشرة (تعمل على أندرويد وآيفون وآيباد مع واتساب وتيليجرام وكل التطبيقات)
+      try {
+        await navigator.share({
+          files: [readyPack.shareFile],
           title: shareTitle,
           text: shareText,
+        });
+        return;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
+
+      // 2. خطة بديلة فورية إذا رفض المتصفح إرفاق الملف (مثل متصفح الكمبيوتر): فتح مشاركة النص + تنزيل الملف
+      try {
+        const a = document.createElement('a');
+        a.href = readyPack.downloadUrl;
+        a.download = readyPack.fileName;
+        a.click();
+
+        await navigator.share({
+          title: shareTitle,
+          text: `${shareText} (${readyPack.fileName})`,
           url: window.location.origin,
-        })
-        .catch(() => {});
-      return;
+        });
+        return;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
     }
 
-    // في حال عدم دعم المتصفح للمشاركة إطلاقاً
+    // 3. تنزيل مباشر مع إشعار واضح للمستخدم
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
     a.click();
+    showNotice(
+      lang === 'ar'
+        ? '✅ تم تنزيل ملف القسم! أرفقه الآن في واتساب أو أي تطبيق تواصل'
+        : '✅ Folder file downloaded! Attach it in WhatsApp or any app',
+      4500
+    );
   };
 
   const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
