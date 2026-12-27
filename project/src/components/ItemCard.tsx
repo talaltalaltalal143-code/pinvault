@@ -84,13 +84,13 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
   const [playing, setPlaying] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [shareNote, setShareNote] = useState('');
 
   const platform = useMemo(() => (item.url ? detectPlatform(item.url) : 'web'), [item.url]);
   const title = item.title || (lang === 'ar' ? 'بدون اسم' : 'Untitled');
   const badge = useMemo(() => getFileBadge(item, lang), [item, lang]);
   const dateText = useMemo(() => formatSavedDate(item.createdAt, lang), [item.createdAt, lang]);
 
-  // إنشاء رابط الصورة المصغرة مرة واحدة فقط وتحريره عند الخروج لمنع استهلاك الرام
   useEffect(() => {
     if (!item.thumbBlob) {
       setThumbUrl(null);
@@ -134,7 +134,6 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
     window.speechSynthesis.speak(utterance);
   };
 
-  // فتح الملف المرفق فوراً عند الضغط فقط دون تحميله مسبقاً في الذاكرة
   const openAttachedFile = () => {
     if (!item.fileBlob) return;
     const url = URL.createObjectURL(item.fileBlob);
@@ -143,42 +142,65 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
   };
 
   const shareSingleItem = async () => {
-    try {
-      const blobToSend = item.fileBlob || item.audioBlob;
-      if (blobToSend) {
-        const defaultName = item.audioBlob
-          ? `${title.replace(/\s+/g, '_')}.webm`
-          : item.fileName || `${title.replace(/\s+/g, '_')}`;
-        const fileToShare = new File([blobToSend], defaultName, {
-          type: blobToSend.type || item.fileType || 'application/octet-stream',
-        });
+    const blobToSend = item.fileBlob || item.audioBlob;
+    if (blobToSend) {
+      const defaultName = item.audioBlob
+        ? `${title.replace(/\s+/g, '_')}.webm`
+        : item.fileName || `${title.replace(/\s+/g, '_')}`;
+      const fileToShare = new File([blobToSend], defaultName, {
+        type: blobToSend.type || item.fileType || 'application/octet-stream',
+      });
 
-        if (navigator.canShare?.({ files: [fileToShare] })) {
+      // 1. محاولة المشاركة المباشرة عبر تطبيقات الجهاز (تعمل على الهاتف والآيباد)
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        try {
           await navigator.share({
             files: [fileToShare],
             title: title,
             text: item.caption || title,
           });
           return;
+        } catch (err: unknown) {
+          if ((err as { name?: string })?.name === 'AbortError') return;
         }
-
-        const url = URL.createObjectURL(blobToSend);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = defaultName;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        return;
       }
 
-      const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
-      if (navigator.share) {
+      // 2. خطة بديلة فورية للكمبيوتر (Windows/Mac): تنزيل الملف مباشرة لإرفاقه في واتساب أو البريد
+      const url = URL.createObjectURL(blobToSend);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = defaultName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+      setShareNote(
+        lang === 'ar'
+          ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل'
+          : '✅ File downloaded! Attach it in WhatsApp or email'
+      );
+      setTimeout(() => setShareNote(''), 4000);
+      return;
+    }
+
+    // مشاركة الروابط أو النصوص
+    const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
         await navigator.share({ title, text: shareText, url: item.url || item.mapUrl });
-      } else {
-        await navigator.clipboard?.writeText(shareText);
+        return;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
       }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(shareText);
+      setShareNote(lang === 'ar' ? '✅ تم نسخ الرابط والمعلومات للمشاركة' : '✅ Link copied to share');
+      setTimeout(() => setShareNote(''), 3000);
     } catch {
-      // ignore user cancel
+      // ignore
     }
   };
 
@@ -377,6 +399,12 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
             </button>
           )}
         </div>
+
+        {shareNote && (
+          <p className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-bold text-emerald-800">
+            {shareNote}
+          </p>
+        )}
       </div>
     </div>
   );
