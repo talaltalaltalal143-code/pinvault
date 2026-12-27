@@ -51,8 +51,8 @@ export default function App() {
   const [boot, setBoot] = useState<Boot>('loading');
   const [lang, setLang] = useState<Lang>('en');
   const [license, setLicense] = useState<LicenseRecord | null>(null);
-  const [screen, setScreen] = useState<Screen>('home');
-  const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const [openCategoryId, setOpenCategoryId] = useState<string | null>(() => sessionStorage.getItem('kt-open-cat'));
+  const [screen, setScreen] = useState<Screen>(() => (sessionStorage.getItem('kt-open-cat') ? 'category' : 'home'));
   const [items, setItems] = useState<SavedItem[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [query, setQuery] = useState('');
@@ -228,6 +228,7 @@ export default function App() {
     setCategories((prev) => prev.filter((c) => c.id !== catId));
     setItems((prev) => prev.filter((i) => i.categoryId !== catId));
     if (openCategoryId === catId) {
+      sessionStorage.removeItem('kt-open-cat');
       setScreen('home');
       setOpenCategoryId(null);
     }
@@ -301,7 +302,6 @@ export default function App() {
     if (!readyPack) return;
 
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
-      // 1. على الهواتف والآيباد: إرسال الملف مباشرة مع القائمة
       if (navigator.canShare?.({ files: [readyPack.file] })) {
         try {
           await navigator.share({
@@ -315,7 +315,6 @@ export default function App() {
         }
       }
 
-      // 2. على كمبيوتر Windows: فتح نافذة مشاركة برامج التواصل فوراً دون حظر من المتصفح
       try {
         await navigator.share({
           title: `KeepTavo — ${readyPack.catName}`,
@@ -331,7 +330,6 @@ export default function App() {
       }
     }
 
-    // خيار احتياطي في حال عدم دعم المتصفح للمشاركة إطلاقاً
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
@@ -454,6 +452,7 @@ export default function App() {
       setPinPrompt({ categoryId: id });
       return;
     }
+    sessionStorage.setItem('kt-open-cat', id);
     setOpenCategoryId(id);
     setScreen('category');
   };
@@ -463,6 +462,7 @@ export default function App() {
     setUnlocked(next);
     sessionStorage.setItem('pv-unlocked', JSON.stringify(next));
     setPinPrompt(null);
+    sessionStorage.setItem('kt-open-cat', id);
     setOpenCategoryId(id);
     setScreen('category');
   };
@@ -539,7 +539,7 @@ export default function App() {
         {screen === 'settings' && license && (
           <SettingsScreen
             license={license}
-            onBack={() => setScreen('home')}
+            onBack={() => setScreen(openCategoryId ? 'category' : 'home')}
             onLanguageChange={toggleLang}
             onDeactivated={() => setBoot('activation')}
             onRepair={reloadItems}
@@ -693,6 +693,7 @@ export default function App() {
                   <div className="flex items-center justify-between">
                     <button
                       onClick={() => {
+                        sessionStorage.removeItem('kt-open-cat');
                         setScreen('home');
                         setOpenCategoryId(null);
                         setQuery('');
