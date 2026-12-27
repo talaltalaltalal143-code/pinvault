@@ -89,7 +89,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
               {lang === 'ar' ? 'دليل الاستخدام السريع وجميع الأيقونات' : 'Quick Guide & All Icons'}
             </p>
             <p className="text-[11px] text-muted">
-              {lang === 'ar' ? 'شرح مبسط في 6 خطوات لجميع الأعمار — بدون إنترنت' : 'Simple 6-step guide for all ages — works offline'}
+              {lang === 'ar' ? 'نبذة عن التطبيق وشرح مبسط لجميع الشاشات والأزرار' : 'About KeepTavo & simple guide to all screens'}
             </p>
           </div>
           <span className="text-faint">›</span>
@@ -224,6 +224,11 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
   const steps = isAr
     ? [
         {
+          icon: '🌟',
+          title: 'ما هو KeepTavo ولمن صُمم؟',
+          desc: 'تطبيق تشتريه مرة واحدة للأبد (بلا اشتراكات ولا إعلانات) ويعمل 100% بدون إنترنت. صُمم ليخدم الطلاب (لحفظ المحاضرات والأبحاث)، والموظفين والشركات (لتنظيم الملفات والمواقع)، والكبار والصغار (بفضل البحث والاستماع الصوتي). كما أن الروابط العامة التي تحفظها تبقى متاحة للفتح عبر التطبيق حتى لو حذفت حسابك الشخصي من تلك المواقع.',
+        },
+        {
           icon: '🎛️',
           title: '1. أزرار الشريط العلوي',
           desc: '🌐 عربي/EN لتبديل اللغة · أ+ خط كبير لتكبير النصوص والأزرار · 🌙 ليلي/نهاري لراحة العين · ⚙️ ضبط للإعدادات · 🚪 خروج للإغلاق الآمن.',
@@ -240,21 +245,21 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         },
         {
           icon: '📤',
-          title: '4. إرسال ملف واحد أو قسم كامل',
-          desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل بكل محتوياته اضغط (📤 إرسال) على بطاقة القسم.',
+          title: '4. إرسال ملف واحد أو قسم كامل (📤 و 📥)',
+          desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل اضغط (📤 إرسال) على بطاقة القسم، والمستلم يفتحه من مربع (📥 استلام قسم) الأخضر.',
         },
         {
-          icon: '📥',
-          title: '5. استلام قسم من صديق (📥 استلام قسم)',
-          desc: 'احفظ ملف القسم الواصل على جهازك، ثم اضغط مربع (📥 استلام قسم) الأخضر في الشاشة الرئيسية واختر الملف ليظهر المجلد فوراً بكل عناصره.',
-        },
-        {
-          icon: '🔁',
-          title: '6. النسخ الاحتياطي ونقل الترخيص (رمز الترحيل)',
-          desc: 'احفظ نسخة احتياطية كاملة (💾) دورياً. وإذا اشتريت جهازاً جديداً اضغط (🔁 ترحيل الترخيص) لتحصل على رمز ترحيل لمرة واحدة (KT-TX) يفعّل التطبيق مجاناً على جهازك الجديد ويوقفه على القديم.',
+          icon: '⚙️',
+          title: '5. شرح شاشة الإعدادات والضبط (⚙️)',
+          desc: '• 🔑 الترخيص ورمز الترحيل: يربط التطبيق بجهازك، وعند تغيير الجهاز اضغط (🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة ينقل رخصتك مجاناً.\n• 💾 المساحة المستخدمة (🔒): توضح حجم ملفاتك مقارنة بالمساحة المتاحة في جهازك، وعلامة القفل 🔒 تعني حماية بياناتك من المسح التلقائي.\n• 🔄 تحديث وإصلاح الذاكرة: ينعش التطبيق دون المساس بملفاتك.\n• 💾 حفظ نسخة احتياطية و ♻️ استعادة: لحفظ نسخة كاملة من بياناتك واسترجاعها في أي وقت.\n• 🩺 فحص توافق الجهاز: يتأكد من جاهزية الميكروفون والصوت والتخزين في جهازك.',
         },
       ]
     : [
+        {
+          icon: '🌟',
+          title: 'What is KeepTavo & Who Is It For?',
+          desc: 'A one-time lifetime purchase (zero subscriptions, zero ads) that works 100% offline. Built for students (lectures & research), employees & businesses (files & locations), and kids & seniors (voice search & audio playback). Public links you save remain accessible to open through KeepTavo even if you later delete your personal social media accounts.',
+        },
         {
           icon: '🎛️',
           title: '1. Top Control Bar Icons',
@@ -272,18 +277,13 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         },
         {
           icon: '📤',
-          title: '4. Send One File or an Entire Folder',
-          desc: 'Tap (📤 Send Item) on a card to send the original file. Tap (📤 Send) on a folder card to package and share the whole folder.',
+          title: '4. Send One File or an Entire Folder (📤 & 📥)',
+          desc: 'Tap (📤 Send Item) on a card to send the original file. Tap (📤 Send) on a folder card to share the whole folder; the receiver imports it via (📥 Receive Folder).',
         },
         {
-          icon: '📥',
-          title: '5. Receive a Shared Folder (📥 Receive Folder)',
-          desc: 'Save the received KeepTavo folder file to your device, tap the green (📥 Receive Folder) box, and select it to import everything instantly.',
-        },
-        {
-          icon: '🔁',
-          title: '6. Backups & One-Time Transfer Token',
-          desc: 'Save full backups (💾) periodically. When upgrading devices, tap (🔁 Transfer License) to generate a one-time token (KT-TX) that activates your new device for free and deactivates the old one.',
+          icon: '⚙️',
+          title: '5. Settings Screen Guide (⚙️)',
+          desc: '• 🔑 License & Transfer Token: Locks your license to your device; tap (🔁 Transfer License) to get a one-time token when switching devices.\n• 💾 Storage Used (🔒): Shows your used space vs. device quota; the green lock 🔒 means your data is protected from automatic browser cleanup.\n• 🔄 Refresh & Repair Cache: Refreshes app files safely without touching your data.\n• 💾 Save Backup & ♻️ Restore: Exports and restores a complete backup file.\n• 🩺 Device Compatibility Check: Verifies mic, audio, and offline storage support.',
         },
       ];
 
@@ -292,7 +292,7 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
       <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card border border-line p-5 pb-9 animate-slide-up sm:rounded-3xl sm:pb-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-bold text-main">
-            📘 {isAr ? 'دليل الاستخدام وجميع الأيقونات' : 'Quick Guide & All Icons'}
+            📘 {isAr ? 'دليل الاستخدام وجميع الشاشات' : 'Quick Guide & All Screens'}
           </h2>
           <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
             ✕
@@ -305,7 +305,7 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
                 <span className="text-base">{s.icon}</span>
                 <span>{s.title}</span>
               </p>
-              <p className="mt-1 text-xs text-muted leading-relaxed">{s.desc}</p>
+              <p className="mt-1.5 text-xs text-muted leading-relaxed whitespace-pre-line">{s.desc}</p>
             </div>
           ))}
         </div>
