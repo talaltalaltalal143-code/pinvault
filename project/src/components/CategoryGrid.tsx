@@ -5,7 +5,9 @@ import { useI18n } from '@/lib/i18n';
 interface Props {
   categories: Category[];
   counts: Record<string, number>;
+  lockedMap: Record<string, string>;
   onOpen: (catId: string) => void;
+  onToggleLock: (cat: Category) => void;
   onSharePack: (cat: Category) => void;
   onDeleteCategory: (catId: string) => void;
   onAddCustom: () => void;
@@ -15,7 +17,9 @@ interface Props {
 export default function CategoryGrid({
   categories,
   counts,
+  lockedMap,
   onOpen,
+  onToggleLock,
   onSharePack,
   onDeleteCategory,
   onAddCustom,
@@ -39,7 +43,6 @@ export default function CategoryGrid({
     });
   };
 
-  // ترتيب الأقسام المثبتة بالنجمة في الأعلى دائماً
   const sortedCategories = [...categories].sort((a, b) => {
     const aPinned = pinnedCats.includes(a.id);
     const bPinned = pinnedCats.includes(b.id);
@@ -53,6 +56,7 @@ export default function CategoryGrid({
       {sortedCategories.map((cat) => {
         const isConfirming = confirmId === cat.id;
         const isPinned = pinnedCats.includes(cat.id);
+        const isLocked = Boolean(lockedMap[cat.id] || cat.pinHash);
         return (
           <div
             key={cat.id}
@@ -61,18 +65,40 @@ export default function CategoryGrid({
             }`}
             style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
           >
-            {/* زر النجمة لتثبيت القسم في الأعلى */}
-            <button
-              onClick={() => togglePinCat(cat.id)}
-              title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
-              className={`absolute top-2.5 end-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
-                isPinned
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'bg-soft2/80 text-muted hover:bg-amber-100'
-              }`}
-            >
-              ⭐
-            </button>
+            {/* أزرار القفل والنجمة في الزاوية العلوية */}
+            <div className="absolute top-2.5 end-2.5 z-10 flex items-center gap-1">
+              <button
+                onClick={() => onToggleLock(cat)}
+                title={
+                  isLocked
+                    ? lang === 'ar'
+                      ? 'القسم مقفل برقم سري (اضغط للإدارة)'
+                      : 'Folder locked with PIN'
+                    : lang === 'ar'
+                      ? 'قفل القسم برقم سري'
+                      : 'Lock folder with PIN'
+                }
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
+                  isLocked
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'bg-soft2/80 text-muted hover:bg-rose-100'
+                }`}
+              >
+                {isLocked ? '🔒' : '🔓'}
+              </button>
+
+              <button
+                onClick={() => togglePinCat(cat.id)}
+                title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
+                  isPinned
+                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    : 'bg-soft2/80 text-muted hover:bg-amber-100'
+                }`}
+              >
+                ⭐
+              </button>
+            </div>
 
             <button onClick={() => onOpen(cat.id)} className="w-full text-start">
               <div
@@ -85,7 +111,11 @@ export default function CategoryGrid({
                 {lang === 'ar' ? cat.nameAr : cat.nameEn}
               </p>
               <p className="mt-0.5 text-xs text-faint">
-                {counts[cat.id] || 0} {t('items')}
+                {isLocked
+                  ? lang === 'ar'
+                    ? '🔒 محمي برقم سري'
+                    : '🔒 PIN Protected'
+                  : `${counts[cat.id] || 0} ${t('items')}`}
               </p>
             </button>
 
