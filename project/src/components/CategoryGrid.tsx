@@ -23,17 +23,57 @@ export default function CategoryGrid({
 }: Props) {
   const { t, lang } = useI18n();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [pinnedCats, setPinnedCats] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('kt-pinned-cats') || '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+
+  const togglePinCat = (catId: string) => {
+    setPinnedCats((prev) => {
+      const next = prev.includes(catId) ? prev.filter((id) => id !== catId) : [catId, ...prev];
+      localStorage.setItem('kt-pinned-cats', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  // ترتيب الأقسام المثبتة بالنجمة في الأعلى دائماً
+  const sortedCategories = [...categories].sort((a, b) => {
+    const aPinned = pinnedCats.includes(a.id);
+    const bPinned = pinnedCats.includes(b.id);
+    if (aPinned && !bPinned) return -1;
+    if (!aPinned && bPinned) return 1;
+    return 0;
+  });
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      {categories.map((cat) => {
+      {sortedCategories.map((cat) => {
         const isConfirming = confirmId === cat.id;
+        const isPinned = pinnedCats.includes(cat.id);
         return (
           <div
             key={cat.id}
-            className="card-3d flex flex-col justify-between rounded-2xl p-3"
+            className={`card-3d relative flex flex-col justify-between rounded-2xl p-3 transition-all ${
+              isPinned ? 'ring-2 ring-amber-400 shadow-md' : ''
+            }`}
             style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
           >
+            {/* زر النجمة لتثبيت القسم في الأعلى */}
+            <button
+              onClick={() => togglePinCat(cat.id)}
+              title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
+              className={`absolute top-2.5 end-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
+                isPinned
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'bg-soft2/80 text-muted hover:bg-amber-100'
+              }`}
+            >
+              ⭐
+            </button>
+
             <button onClick={() => onOpen(cat.id)} className="w-full text-start">
               <div
                 className="flex h-10 w-10 items-center justify-center rounded-xl text-2xl"
