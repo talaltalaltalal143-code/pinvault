@@ -68,6 +68,7 @@ export default function App() {
     fileName: string;
     count: number;
     file: File;
+    shareableFile: File;
     downloadUrl: string;
   } | null>(null);
 
@@ -235,7 +236,7 @@ export default function App() {
     await reloadItems();
   };
 
-  // تجهيز القسم بالكامل وعرض نافذة واضحة للإرسال أو التنزيل
+  // تجهيز القسم بالكامل وعرض نافذة المشاركة عبر جميع التطبيقات
   const sharePack = async (cat: Category) => {
     if (packing) return;
     setPacking(true);
@@ -274,6 +275,8 @@ export default function App() {
       const fileName = `${safeName}.keeptavo.json`;
       const blob = new Blob([payload], { type: 'application/json' });
       const file = new File([blob], fileName, { type: 'application/json' });
+      // نسخة بصيغة text/plain لقبولها في نافذة مشاركة ويندوز وماك والهواتف
+      const shareableFile = new File([payload], `${safeName}.keeptavo.txt`, { type: 'text/plain' });
       const downloadUrl = URL.createObjectURL(blob);
 
       setToast('');
@@ -282,6 +285,7 @@ export default function App() {
         fileName,
         count: catItems.length,
         file,
+        shareableFile,
         downloadUrl,
       });
     } catch {
@@ -296,6 +300,47 @@ export default function App() {
       URL.revokeObjectURL(readyPack.downloadUrl);
       setReadyPack(null);
     }
+  };
+
+  // فتح نافذة مشاركة النظام (تظهر كل تطبيقات التواصل والبريد والبلوتوث في الجهاز)
+  const handleUniversalShare = async () => {
+    if (!readyPack) return;
+
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        if (navigator.canShare?.({ files: [readyPack.file] })) {
+          await navigator.share({
+            files: [readyPack.file],
+            title: `KeepTavo — ${readyPack.catName}`,
+            text: lang === 'ar' ? `قسم "${readyPack.catName}" من KeepTavo` : `KeepTavo Folder: ${readyPack.catName}`,
+          });
+          return;
+        }
+        if (navigator.canShare?.({ files: [readyPack.shareableFile] })) {
+          await navigator.share({
+            files: [readyPack.shareableFile],
+            title: `KeepTavo — ${readyPack.catName}`,
+            text: lang === 'ar' ? `قسم "${readyPack.catName}" من KeepTavo` : `KeepTavo Folder: ${readyPack.catName}`,
+          });
+          return;
+        }
+      } catch (err: unknown) {
+        // إذا ألغى المستخدم نافذة المشاركة بيده نكتفي بالرجوع
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
+    }
+
+    // في حال عدم دعم المتصفح لمشاركة الملفات، نقوم بتنزيل الملف تلقائياً مع رسالة واضحة
+    const a = document.createElement('a');
+    a.href = readyPack.downloadUrl;
+    a.download = readyPack.fileName;
+    a.click();
+    showNotice(
+      lang === 'ar'
+        ? '✅ تم تنزيل الملف في جهازك؛ أرفقه الآن في أي تطبيق تواصل أو بريد إلكتروني!'
+        : '✅ File downloaded! Attach it in any messaging app or email.',
+      5000
+    );
   };
 
   const handleImportPackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -491,7 +536,7 @@ export default function App() {
         <input
           ref={importPackRef}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.txt,application/json,text/plain"
           className="hidden"
           onChange={handleImportPackFile}
         />
@@ -709,7 +754,7 @@ export default function App() {
           </>
         )}
 
-        {/* نافذة إرسال وتنزيل القسم الواضحة على الكمبيوتر والهاتف */}
+        {/* نافذة إرسال وتنزيل القسم عبر جميع برامج التواصل والبريد */}
         {readyPack && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
             <div className="w-full max-w-sm rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
@@ -726,31 +771,32 @@ export default function App() {
               </p>
 
               <div className="mt-5 space-y-2.5">
+                <button
+                  onClick={handleUniversalShare}
+                  className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
+                >
+                  <span>📤</span>
+                  <span>
+                    {lang === 'ar'
+                      ? 'مشاركة عبر تطبيقات الجهاز وبرامج التواصل'
+                      : 'Share via Any App / Messaging'}
+                  </span>
+                </button>
+
                 <a
                   href={readyPack.downloadUrl}
                   download={readyPack.fileName}
-                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
+                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
                 >
                   <span>💾</span>
-                  <span>{lang === 'ar' ? 'تنزيل ملف القسم لإرساله عبر واتساب' : 'Download Folder File for WhatsApp'}</span>
+                  <span>{lang === 'ar' ? 'حفظ الملف على جهازي' : 'Save File to Device'}</span>
                 </a>
 
-                {typeof navigator !== 'undefined' && 'share' in navigator && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.share({
-                          files: [readyPack.file],
-                          title: `KeepTavo — ${readyPack.catName}`,
-                        });
-                      } catch {}
-                    }}
-                    className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
-                  >
-                    <span>📤</span>
-                    <span>{lang === 'ar' ? 'مشاركة مباشرة (للهواتف)' : 'Direct Share (Mobile)'}</span>
-                  </button>
-                )}
+                <p className="text-[11px] text-faint leading-relaxed pt-1">
+                  {lang === 'ar'
+                    ? '💡 لفتح الملف عند المستلم: يفتح KeepTavo ويضغط مربع (📥 استلام قسم)'
+                    : '💡 Receiver opens KeepTavo and taps (📥 Receive Folder)'}
+                </p>
 
                 <button
                   onClick={closeReadyPack}
