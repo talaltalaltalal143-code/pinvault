@@ -236,7 +236,6 @@ export default function App() {
     await reloadItems();
   };
 
-  // تجهيز القسم بالكامل وعرض نافذة المشاركة عبر جميع التطبيقات
   const sharePack = async (cat: Category) => {
     if (packing) return;
     setPacking(true);
@@ -275,7 +274,6 @@ export default function App() {
       const fileName = `${safeName}.keeptavo.json`;
       const blob = new Blob([payload], { type: 'application/json' });
       const file = new File([blob], fileName, { type: 'application/json' });
-      // نسخة بصيغة text/plain لقبولها في نافذة مشاركة ويندوز وماك والهواتف
       const shareableFile = new File([payload], `${safeName}.keeptavo.txt`, { type: 'text/plain' });
       const downloadUrl = URL.createObjectURL(blob);
 
@@ -302,7 +300,6 @@ export default function App() {
     }
   };
 
-  // فتح نافذة مشاركة النظام (تظهر كل تطبيقات التواصل والبريد والبلوتوث في الجهاز)
   const handleUniversalShare = async () => {
     if (!readyPack) return;
 
@@ -325,12 +322,10 @@ export default function App() {
           return;
         }
       } catch (err: unknown) {
-        // إذا ألغى المستخدم نافذة المشاركة بيده نكتفي بالرجوع
         if ((err as { name?: string })?.name === 'AbortError') return;
       }
     }
 
-    // في حال عدم دعم المتصفح لمشاركة الملفات، نقوم بتنزيل الملف تلقائياً مع رسالة واضحة
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
@@ -754,7 +749,6 @@ export default function App() {
           </>
         )}
 
-        {/* نافذة إرسال وتنزيل القسم عبر جميع برامج التواصل والبريد */}
         {readyPack && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
             <div className="w-full max-w-sm rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
@@ -762,7 +756,7 @@ export default function App() {
                 📦
               </div>
               <h3 className="mt-3 text-base font-bold text-main">
-                {lang === 'ar' ? `قسم "${readyPack.catName}" جاهز للإرسال` : `"${readyPack.catName}" Ready to Send`}
+                {lang === 'ar' ? `قسم "${readyPack.catName}" جاهز` : `"${readyPack.catName}" is Ready`}
               </h3>
               <p className="mt-1 text-xs text-muted">
                 {lang === 'ar'
@@ -771,31 +765,29 @@ export default function App() {
               </p>
 
               <div className="mt-5 space-y-2.5">
-                <button
-                  onClick={handleUniversalShare}
-                  className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
-                >
-                  <span>📤</span>
-                  <span>
-                    {lang === 'ar'
-                      ? 'مشاركة عبر تطبيقات الجهاز وبرامج التواصل'
-                      : 'Share via Any App / Messaging'}
-                  </span>
-                </button>
+                {navigator.canShare?.({ files: [readyPack.file] }) && (
+                  <button
+                    onClick={handleUniversalShare}
+                    className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
+                  >
+                    <span>📤</span>
+                    <span>{lang === 'ar' ? 'إرسال عبر التطبيقات (واتساب، تيليجرام...)' : 'Share via Apps'}</span>
+                  </button>
+                )}
 
                 <a
                   href={readyPack.downloadUrl}
                   download={readyPack.fileName}
-                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
+                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
                 >
                   <span>💾</span>
-                  <span>{lang === 'ar' ? 'حفظ الملف على جهازي' : 'Save File to Device'}</span>
+                  <span>{lang === 'ar' ? 'حفظ ملف القسم على جهازي' : 'Save Folder File to Device'}</span>
                 </a>
 
                 <p className="text-[11px] text-faint leading-relaxed pt-1">
                   {lang === 'ar'
-                    ? '💡 لفتح الملف عند المستلم: يفتح KeepTavo ويضغط مربع (📥 استلام قسم)'
-                    : '💡 Receiver opens KeepTavo and taps (📥 Receive Folder)'}
+                    ? '💡 أرسل الملف المحفوظ عبر واتساب أو البريد، والمستلم يفتحه من زر (📥 استلام قسم)'
+                    : '💡 Send the saved file via WhatsApp/Email; receiver opens it via (📥 Receive Folder)'}
                 </p>
 
                 <button
