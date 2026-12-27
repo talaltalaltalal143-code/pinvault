@@ -226,7 +226,7 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         {
           icon: '🌟',
           title: 'ما هو KeepTavo ولمن صُمم؟',
-          desc: 'تطبيق تشتريه مرة واحدة للأبد (بلا اشتراكات ولا إعلانات) ويعمل 100% بدون إنترنت. صُمم ليخدم الطلاب (لحفظ المحاضرات والأبحاث)، والموظفين والشركات (لتنظيم الملفات والمواقع)، والكبار والصغار (بفضل البحث والاستماع الصوتي). كما أن الروابط العامة التي تحفظها تبقى متاحة للفتح عبر التطبيق حتى لو حذفت حسابك الشخصي من تلك المواقع.',
+          desc: 'KeepTavo هو خزنتك الرقمية المتكاملة ومنظم ملفاتك الذكي الذي تشتريه مرة واحدة فقط وتمتلكه للأبد — بلا اشتراكات شهرية، بلا إعلانات مزعجة، ويعمل 100% بدون إنترنت.\n\nصُمم ليخدم جميع الناس بمختلف أعمارهم واحتياجاتهم، ويُعد رفيقاً أساسياً لـ:\n• الطلاب والباحثين: لحفظ المحاضرات الصوتية الطويلة (حتى ساعتين)، والأبحاث، وملفات PDF والأوفيس وتبادلها بلمسة زر.\n• الموظفين وأصحاب الأعمال: لتنظيم المستندات، مواقع العملاء على الخرائط، وأرقام التواصل في مكان واحد آمن وسريع.\n• الأسر، كبار السن، والصغار: بواجهة مبسطة، وتكبير للخط، وبحث واستماع صوتي ذكي يغني عن الكتابة المعقدة.\n• استقلالية دائمة: تظل الروابط العامة التي تحفظها منظمة وجاهزة للفتح في أي وقت دون الحاجة للبحث عنها في حساباتك، بينما تبقى الملفات والفيديوهات التي ترفقها مباشرة داخل التطبيق محفوظة في جهازك للأبد حتى لو حُذفت من الإنترنت.',
         },
         {
           icon: '🎛️',
@@ -263,7 +263,7 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         {
           icon: '🌟',
           title: 'What is KeepTavo & Who Is It For?',
-          desc: 'A one-time lifetime purchase (zero subscriptions, zero ads) that works 100% offline. Built for students (lectures & research), employees & businesses (files & locations), and kids & seniors (voice search & audio playback). Public links you save remain accessible to open through KeepTavo even if you later delete your personal social media accounts.',
+          desc: 'KeepTavo is your all-in-one smart file and link organizer that you buy once and own forever — zero monthly subscriptions, zero ads, and 100% offline.\n\nBuilt to serve everyone across all ages and daily needs:\n• Students & Researchers: Save long voice lectures (up to 2 hours), research papers, PDFs, and Office files and share them in one tap.\n• Employees & Business Owners: Organize documents, client map pins, and contact numbers in one fast, private vault.\n• Families, Seniors & Kids: Simple interface with Large Text mode, voice search, and offline audio playback.\n• Permanent Independence: Public links you save stay organized and ready to open anytime without searching through your social accounts, while files and videos you attach directly inside KeepTavo remain saved on your device forever even if removed from the internet.',
         },
         {
           icon: '🎛️',
