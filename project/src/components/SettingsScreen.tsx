@@ -89,7 +89,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
               {lang === 'ar' ? 'دليل الاستخدام السريع وجميع الأيقونات' : 'Quick Guide & All Icons'}
             </p>
             <p className="text-[11px] text-muted">
-              {lang === 'ar' ? 'نبذة عن التطبيق وشرح مبسط لجميع الشاشات والأزرار' : 'About KeepTavo & simple guide to all screens'}
+              {lang === 'ar' ? 'نبذة عن التطبيق، نقل البيانات بين الأجهزة، وشرح كل الأزرار' : 'About KeepTavo, device sync & simple guide to all screens'}
             </p>
           </div>
           <span className="text-faint">›</span>
@@ -249,9 +249,14 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
           desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل اضغط (📤 إرسال) على بطاقة القسم، والمستلم يفتحه من مربع (📥 استلام قسم) الأخضر.',
         },
         {
+          icon: '📲',
+          title: '5. نقل كل أقسامك وبياناتك بين الكمبيوتر والموبايل',
+          desc: 'لأن بياناتك محفوظة داخل جهازك فقط لحماية خصوصيتك، فإن الأقسام التي تنشئها على الكمبيوتر لا تظهر تلقائياً على الموبايل. لنقلها دفعة واحدة: من الكمبيوتر اضغط (⚙️ ضبط ← 💾 حفظ نسخة احتياطية كاملة)، أرسل الملف إلى موبايلك عبر واتساب أو الإيميل، ثم من الموبايل اضغط (⚙️ ضبط ← ♻️ استعادة نسخة احتياطية) واختر الملف؛ فتظهر كل أقسامك وملفاتك فوراً.',
+        },
+        {
           icon: '⚙️',
-          title: '5. شرح شاشة الإعدادات والضبط (⚙️)',
-          desc: '• 🔑 الترخيص ورمز الترحيل: يربط التطبيق بجهازك، وعند تغيير الجهاز اضغط (🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة ينقل رخصتك مجاناً.\n• 💾 المساحة المستخدمة (🔒): توضح حجم ملفاتك مقارنة بالمساحة المتاحة في جهازك، وعلامة القفل 🔒 تعني حماية بياناتك من المسح التلقائي.\n• 🔄 تحديث وإصلاح الذاكرة: ينعش التطبيق دون المساس بملفاتك.\n• 💾 حفظ نسخة احتياطية و ♻️ استعادة: لحفظ نسخة كاملة من بياناتك واسترجاعها في أي وقت.\n• 🩺 فحص توافق الجهاز: يتأكد من جاهزية الميكروفون والصوت والتخزين في جهازك.',
+          title: '6. شرح بقية أزرار الإعدادات والضبط (⚙️)',
+          desc: '• 🔑 الترخيص ورمز الترحيل: يربط التطبيق بجهازك، وعند شراء جهاز جديد اضغط (🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة (KT-TX) ينقل رخصتك مجاناً ويوقف القديم.\n• 💾 المساحة المستخدمة (🔒): توضح حجم ملفاتك مقارنة بالمساحة المتاحة في جهازك، وعلامة القفل 🔒 تعني حماية بياناتك من المسح التلقائي.\n• 🔄 تحديث وإصلاح الذاكرة: ينعش التطبيق دون المساس بملفاتك.\n• 🩺 فحص توافق الجهاز: يتأكد من جاهزية الميكروفون والصوت والتخزين في جهازك.',
         },
       ]
     : [
@@ -281,9 +286,14 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
           desc: 'Tap (📤 Send Item) on a card to send the original file. Tap (📤 Send) on a folder card to share the whole folder; the receiver imports it via (📥 Receive Folder).',
         },
         {
+          icon: '📲',
+          title: '5. Moving All Folders Between PC & Mobile',
+          desc: 'Because your data stays strictly on your device for privacy, folders created on a PC do not automatically appear on your phone. To copy everything at once: on your PC tap (⚙️ Settings → 💾 Save Full Backup), send the file to your phone via WhatsApp or email, then on your phone tap (⚙️ Settings → ♻️ Restore Backup) and select the file.',
+        },
+        {
           icon: '⚙️',
-          title: '5. Settings Screen Guide (⚙️)',
-          desc: '• 🔑 License & Transfer Token: Locks your license to your device; tap (🔁 Transfer License) to get a one-time token when switching devices.\n• 💾 Storage Used (🔒): Shows your used space vs. device quota; the green lock 🔒 means your data is protected from automatic browser cleanup.\n• 🔄 Refresh & Repair Cache: Refreshes app files safely without touching your data.\n• 💾 Save Backup & ♻️ Restore: Exports and restores a complete backup file.\n• 🩺 Device Compatibility Check: Verifies mic, audio, and offline storage support.',
+          title: '6. Other Settings Screen Options (⚙️)',
+          desc: '• 🔑 License & Transfer Token: Locks your license to your device; tap (🔁 Transfer License) to get a one-time token (KT-TX) when switching devices.\n• 💾 Storage Used (🔒): Shows your used space vs. device quota; the green lock 🔒 means your data is protected from automatic browser cleanup.\n• 🔄 Refresh & Repair Cache: Refreshes app files safely without touching your data.\n• 🩺 Device Compatibility Check: Verifies mic, audio, and offline storage support.',
         },
       ];
 
