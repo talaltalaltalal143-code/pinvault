@@ -63,6 +63,14 @@ export default function App() {
   const [quotaError, setQuotaError] = useState(false);
   const [exited, setExited] = useState(false);
   const [packing, setPacking] = useState(false);
+  const [readyPack, setReadyPack] = useState<{
+    catName: string;
+    fileName: string;
+    count: number;
+    file: File;
+    downloadUrl: string;
+  } | null>(null);
+
   const importPackRef = useRef<HTMLInputElement>(null);
   const [largeText, setLargeText] = useState(() => localStorage.getItem('kt-large-text') === '1');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -227,10 +235,11 @@ export default function App() {
     await reloadItems();
   };
 
+  // تجهيز القسم بالكامل وعرض نافذة واضحة للإرسال أو التنزيل
   const sharePack = async (cat: Category) => {
     if (packing) return;
     setPacking(true);
-    showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته للإرسال...' : '⏳ Preparing folder & media...', 4000);
+    showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته...' : '⏳ Preparing folder & media...', 2000);
 
     try {
       const catItems = items.filter((i) => i.categoryId === cat.id);
@@ -260,37 +269,32 @@ export default function App() {
       };
 
       const payload = JSON.stringify(pack);
-      const name = (lang === 'ar' ? cat.nameAr : cat.nameEn).replace(/\s+/g, '-');
-      const fileName = `${name}.keeptavo.json`;
-      const file = new File([payload], fileName, { type: 'application/json' });
+      const displayName = lang === 'ar' ? cat.nameAr : cat.nameEn;
+      const safeName = displayName.replace(/\s+/g, '-');
+      const fileName = `${safeName}.keeptavo.json`;
+      const blob = new Blob([payload], { type: 'application/json' });
+      const file = new File([blob], fileName, { type: 'application/json' });
+      const downloadUrl = URL.createObjectURL(blob);
 
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: `KeepTavo — ${lang === 'ar' ? cat.nameAr : cat.nameEn}`,
-          text:
-            lang === 'ar'
-              ? `قسم "${cat.nameAr}" من تطبيق KeepTavo (${catItems.length} عنصر مع الصور والملفات)`
-              : `Folder "${cat.nameEn}" from KeepTavo (${catItems.length} items with media)`,
-        });
-      } else {
-        const blob = new Blob([payload], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-        showNotice(
-          lang === 'ar'
-            ? '✅ تم تنزيل ملف القسم الكامل، أرسله الآن عبر واتساب'
-            : '✅ Folder file downloaded! Send it via WhatsApp',
-          4000
-        );
-      }
+      setToast('');
+      setReadyPack({
+        catName: displayName,
+        fileName,
+        count: catItems.length,
+        file,
+        downloadUrl,
+      });
     } catch {
+      showNotice(lang === 'ar' ? '⚠️ تعذر تجهيز الملف' : '⚠️ Could not prepare file', 3000);
     } finally {
       setPacking(false);
+    }
+  };
+
+  const closeReadyPack = () => {
+    if (readyPack) {
+      URL.revokeObjectURL(readyPack.downloadUrl);
+      setReadyPack(null);
     }
   };
 
@@ -703,6 +707,60 @@ export default function App() {
               <span className="text-xs">{lang === 'ar' ? 'إضافة' : 'Add'}</span>
             </button>
           </>
+        )}
+
+        {/* نافذة إرسال وتنزيل القسم الواضحة على الكمبيوتر والهاتف */}
+        {readyPack && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
+            <div className="w-full max-w-sm rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-3xl">
+                📦
+              </div>
+              <h3 className="mt-3 text-base font-bold text-main">
+                {lang === 'ar' ? `قسم "${readyPack.catName}" جاهز للإرسال` : `"${readyPack.catName}" Ready to Send`}
+              </h3>
+              <p className="mt-1 text-xs text-muted">
+                {lang === 'ar'
+                  ? `يحتوي على (${readyPack.count}) عنصر شامل الروابط والصور والملفات`
+                  : `Contains (${readyPack.count}) items including links & media`}
+              </p>
+
+              <div className="mt-5 space-y-2.5">
+                <a
+                  href={readyPack.downloadUrl}
+                  download={readyPack.fileName}
+                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
+                >
+                  <span>💾</span>
+                  <span>{lang === 'ar' ? 'تنزيل ملف القسم لإرساله عبر واتساب' : 'Download Folder File for WhatsApp'}</span>
+                </a>
+
+                {typeof navigator !== 'undefined' && 'share' in navigator && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.share({
+                          files: [readyPack.file],
+                          title: `KeepTavo — ${readyPack.catName}`,
+                        });
+                      } catch {}
+                    }}
+                    className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
+                  >
+                    <span>📤</span>
+                    <span>{lang === 'ar' ? 'مشاركة مباشرة (للهواتف)' : 'Direct Share (Mobile)'}</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={closeReadyPack}
+                  className="w-full rounded-2xl bg-soft2 border border-line py-2.5 text-xs font-bold text-body"
+                >
+                  {lang === 'ar' ? 'إغلاق' : 'Close'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {showAdd && (
