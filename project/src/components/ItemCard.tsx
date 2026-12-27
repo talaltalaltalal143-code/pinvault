@@ -18,6 +18,54 @@ interface Props {
   onTogglePin?: (item: SavedItem) => void;
 }
 
+function formatByteSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label: string; sizeText: string } {
+  const name = (item.fileName || '').toLowerCase();
+  const type = (item.fileType || '').toLowerCase();
+  const sizeText = formatByteSize(item.fileBlob?.size || item.audioBlob?.size);
+
+  if (item.audioBlob || type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|webm)$/.test(name)) {
+    return { icon: '🎙️', label: lang === 'ar' ? 'ملف صوتي' : 'Audio', sizeText };
+  }
+  if (type.startsWith('video/') || /\.(mp4|mov|avi|mkv)$/.test(name)) {
+    return { icon: '🎬', label: lang === 'ar' ? 'فيديو' : 'Video', sizeText };
+  }
+  if (type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg)$/.test(name)) {
+    return { icon: '🖼️', label: lang === 'ar' ? 'صورة' : 'Image', sizeText };
+  }
+  if (type.includes('pdf') || name.endsWith('.pdf')) {
+    return { icon: '📕', label: 'PDF', sizeText };
+  }
+  if (/\.(doc|docx)$/.test(name) || type.includes('word')) {
+    return { icon: '📘', label: 'Word', sizeText };
+  }
+  if (/\.(xls|xlsx|csv)$/.test(name) || type.includes('excel') || type.includes('spreadsheet')) {
+    return { icon: '📗', label: 'Excel', sizeText };
+  }
+  if (/\.(ppt|pptx)$/.test(name) || type.includes('powerpoint') || type.includes('presentation')) {
+    return { icon: '📙', label: 'PowerPoint', sizeText };
+  }
+  if (/\.(zip|rar|7z)$/.test(name)) {
+    return { icon: '🗜️', label: lang === 'ar' ? 'ملف مضغوط' : 'Archive', sizeText };
+  }
+  if (item.fileBlob) {
+    const ext = name.split('.').pop()?.toUpperCase();
+    return { icon: '📄', label: ext || (lang === 'ar' ? 'مستند' : 'File'), sizeText };
+  }
+  if (item.mapUrl) {
+    return { icon: '🗺️', label: lang === 'ar' ? 'موقع خريطة' : 'Location', sizeText: '' };
+  }
+  if (item.url) {
+    return { icon: '🔗', label: lang === 'ar' ? 'رابط' : 'Link', sizeText: '' };
+  }
+  return { icon: '📝', label: lang === 'ar' ? 'ملاحظة' : 'Note', sizeText: '' };
+}
+
 export default function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
   const { t, lang } = useI18n();
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
@@ -28,6 +76,7 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
 
   const platform = item.url ? detectPlatform(item.url) : 'web';
   const title = item.title || (lang === 'ar' ? 'بدون اسم' : 'Untitled');
+  const badge = getFileBadge(item, lang);
 
   useEffect(() => {
     return () => {
@@ -60,6 +109,49 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
 
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
+  };
+
+  // إرسال العنصر الفردي بصيغته الأصلية (Word / Excel / PDF / فيديو / صورة / صوت / رابط)
+  const shareSingleItem = async () => {
+    try {
+      const blobToSend = item.fileBlob || item.audioBlob;
+      if (blobToSend) {
+        const defaultName = item.audioBlob
+          ? `${title.replace(/\s+/g, '_')}.webm`
+          : item.fileName || `${title.replace(/\s+/g, '_')}`;
+        const fileToShare = new File([blobToSend], defaultName, {
+          type: blobToSend.type || item.fileType || 'application/octet-stream',
+        });
+
+        if (navigator.canShare?.({ files: [fileToShare] })) {
+          await navigator.share({
+            files: [fileToShare],
+            title: title,
+            text: item.caption || title,
+          });
+          return;
+        }
+
+        // على الكمبيوتر: تنزيل الملف بصيغته الحقيقية لإرساله مباشرة عبر واتساب
+        const url = URL.createObjectURL(blobToSend);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = defaultName;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      // إذا كان رابطاً أو نصاً
+      const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
+      if (navigator.share) {
+        await navigator.share({ title, text: shareText, url: item.url || item.mapUrl });
+      } else {
+        await navigator.clipboard?.writeText(shareText);
+      }
+    } catch {
+      // تجاهل إلغاء المستخدم
+    }
   };
 
   const remoteThumb = thumbnailForUrl(item.url);
@@ -107,8 +199,8 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
   if (item.url) actions.push({ icon: platformIcon(platform), label: t('openLink'), href: item.url });
   if (item.fileBlob) {
     actions.push({
-      icon: item.fileType?.startsWith('image/') ? '🖼️' : '📄',
-      label: t('viewFile'),
+      icon: badge.icon,
+      label: `${t('viewFile')} (${badge.label})`,
       href: URL.createObjectURL(item.fileBlob),
     });
   }
@@ -143,6 +235,26 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
         </div>
       )}
       <div className="p-3">
+        {/* شارة تحديد نوع الملف وحجمه بوضوح */}
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+              <span>{badge.icon}</span>
+              <span>{badge.label}</span>
+            </span>
+            {badge.sizeText && (
+              <span className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800" dir="ltr">
+                {badge.sizeText}
+              </span>
+            )}
+          </div>
+          {item.fileName && (
+            <span className="truncate text-[10px] text-faint max-w-[140px]" dir="ltr">
+              {item.fileName}
+            </span>
+          )}
+        </div>
+
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-sm font-bold text-main leading-snug line-clamp-2 flex-1">{title}</h3>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -186,7 +298,7 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
           </p>
         )}
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           {actions.map((a, i) =>
             a.href ? (
               <a
@@ -208,6 +320,15 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
               </button>
             )
           )}
+
+          {/* زر إرسال العنصر/الملف الفردي بصيغته الأصلية */}
+          <button
+            onClick={shareSingleItem}
+            className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 active:scale-95 transition-transform"
+          >
+            <span>📤</span> {lang === 'ar' ? 'إرسال الملف' : 'Send Item'}
+          </button>
+
           {item.title && (
             <button
               onClick={openGoogleSearch}
