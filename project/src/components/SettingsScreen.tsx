@@ -86,10 +86,10 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
           <span className="text-xl">📘</span>
           <div className="flex-1">
             <p className="text-[13px] font-bold text-main">
-              {lang === 'ar' ? 'دليل الاستخدام السريع (4 خطوات)' : 'Quick Start Guide (4 Easy Steps)'}
+              {lang === 'ar' ? 'دليل الاستخدام السريع وجميع الأيقونات' : 'Quick Guide & All Icons'}
             </p>
             <p className="text-[11px] text-muted">
-              {lang === 'ar' ? 'شرح مبسط للكبار والصغار — يعمل بدون إنترنت' : 'Simple guide for all ages — works offline'}
+              {lang === 'ar' ? 'شرح مبسط في 6 خطوات لجميع الأعمار — بدون إنترنت' : 'Simple 6-step guide for all ages — works offline'}
             </p>
           </div>
           <span className="text-faint">›</span>
@@ -224,46 +224,66 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
   const steps = isAr
     ? [
         {
+          icon: '🎛️',
+          title: '1. أزرار الشريط العلوي',
+          desc: '🌐 عربي/EN لتبديل اللغة · أ+ خط كبير لتكبير النصوص والأزرار · 🌙 ليلي/نهاري لراحة العين · ⚙️ ضبط للإعدادات · 🚪 خروج للإغلاق الآمن.',
+        },
+        {
           icon: '➕',
-          title: '1. حفظ أي ملف أو رابط أو محاضرة',
-          desc: 'اضغط الزر الذهبي (＋ إضافة) في الأسفل، اختر أي ملف (حتى 256MB) أو الصق رابطاً أو سجّل محاضرة صوتية (حتى ساعتين) ثم اضغط حفظ.',
+          title: '2. حفظ أي ملف أو رابط أو محاضرة (＋ إضافة)',
+          desc: 'اضغط الزر الذهبي (＋ إضافة) في الأسفل لحفظ ملفات Word و Excel و PDF والفيديو والصور (حتى 256MB)، أو لصق روابط، أو تسجيل محاضرة صوتية (حتى ساعتين).',
         },
         {
           icon: '🎙️',
-          title: '2. البحث والاستماع بالصوت',
-          desc: 'اضغط أيقونة الميكروفون للبحث بصوتك، أو اضغط زر (🔊 استمع) داخل أي بطاقة ليقرأها التطبيق بصوت واضح بدون إنترنت.',
+          title: '3. البحث والاستماع بالصوت والمفضلة (⭐)',
+          desc: 'اضغط الميكروفون (🎙️) للبحث بصوتك، واضغط (🔊 استمع) داخل البطاقة ليقرأها التطبيق بصوت واضح بدون إنترنت، واضغط النجمة (⭐) لتثبيت المهم في الأعلى.',
         },
         {
           icon: '📤',
-          title: '3. إرسال ملف واحد أو قسم كامل',
+          title: '4. إرسال ملف واحد أو قسم كامل',
           desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل بكل محتوياته اضغط (📤 إرسال) على بطاقة القسم.',
         },
         {
           icon: '📥',
-          title: '4. استلام قسم من صديق',
-          desc: 'احفظ ملف القسم الواصل على جهازك، ثم اضغط مربع (📥 استلام قسم) الأخضر في الشاشة الرئيسية واختر الملف ليظهر المجلد فوراً.',
+          title: '5. استلام قسم من صديق (📥 استلام قسم)',
+          desc: 'احفظ ملف القسم الواصل على جهازك، ثم اضغط مربع (📥 استلام قسم) الأخضر في الشاشة الرئيسية واختر الملف ليظهر المجلد فوراً بكل عناصره.',
+        },
+        {
+          icon: '🔁',
+          title: '6. النسخ الاحتياطي ونقل الترخيص (رمز الترحيل)',
+          desc: 'احفظ نسخة احتياطية كاملة (💾) دورياً. وإذا اشتريت جهازاً جديداً اضغط (🔁 ترحيل الترخيص) لتحصل على رمز ترحيل لمرة واحدة (KT-TX) يفعّل التطبيق مجاناً على جهازك الجديد ويوقفه على القديم.',
         },
       ]
     : [
         {
+          icon: '🎛️',
+          title: '1. Top Control Bar Icons',
+          desc: '🌐 EN/عربي switches language · A+ Text enlarges fonts · 🌙 Dark/Light theme · ⚙️ Settings · 🚪 Exit safely.',
+        },
+        {
           icon: '➕',
-          title: '1. Save Files, Links & Voice Lectures',
-          desc: 'Tap the gold (＋ Add) button at the bottom, attach any file (up to 256MB), paste a link, or record a voice lecture (up to 2 hours), then tap Save.',
+          title: '2. Save Any File, Link or Lecture (＋ Add)',
+          desc: 'Tap the gold (＋ Add) button to save Word, Excel, PDF, Video, and Images (up to 256MB), paste links, or record voice lectures (up to 2 hours).',
         },
         {
           icon: '🎙️',
-          title: '2. Voice Search & Audio Playback',
-          desc: 'Tap the microphone to search by voice, or tap (🔊 Listen) on any card to hear it read aloud clearly offline.',
+          title: '3. Voice Search, Listen & Favorites (⭐)',
+          desc: 'Tap (🎙️) to search by voice, tap (🔊 Listen) on any card for offline audio playback, and tap (⭐) to pin important items at the top.',
         },
         {
           icon: '📤',
-          title: '3. Send One File or an Entire Folder',
-          desc: 'To send a single file in its original format, tap (📤 Send Item) on the card. To send a whole folder with all media, tap (📤 Send) on the folder card.',
+          title: '4. Send One File or an Entire Folder',
+          desc: 'Tap (📤 Send Item) on a card to send the original file. Tap (📤 Send) on a folder card to package and share the whole folder.',
         },
         {
           icon: '📥',
-          title: '4. Receive a Shared Folder',
-          desc: 'Save the received folder file to your device, tap the green (📥 Receive Folder) box on the home screen, and select the file.',
+          title: '5. Receive a Shared Folder (📥 Receive Folder)',
+          desc: 'Save the received KeepTavo folder file to your device, tap the green (📥 Receive Folder) box, and select it to import everything instantly.',
+        },
+        {
+          icon: '🔁',
+          title: '6. Backups & One-Time Transfer Token',
+          desc: 'Save full backups (💾) periodically. When upgrading devices, tap (🔁 Transfer License) to generate a one-time token (KT-TX) that activates your new device for free and deactivates the old one.',
         },
       ];
 
@@ -272,7 +292,7 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
       <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card border border-line p-5 pb-9 animate-slide-up sm:rounded-3xl sm:pb-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-bold text-main">
-            📘 {isAr ? 'دليل الاستخدام السريع' : 'Quick Start Guide'}
+            📘 {isAr ? 'دليل الاستخدام وجميع الأيقونات' : 'Quick Guide & All Icons'}
           </h2>
           <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
             ✕
