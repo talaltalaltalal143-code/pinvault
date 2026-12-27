@@ -24,6 +24,18 @@ function formatByteSize(bytes?: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+function formatSavedDate(ts: number, lang: 'en' | 'ar'): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(ts));
+  } catch {
+    return '';
+  }
+}
+
 function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label: string; sizeText: string } {
   const name = (item.fileName || '').toLowerCase();
   const type = (item.fileType || '').toLowerCase();
@@ -77,6 +89,7 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
   const platform = item.url ? detectPlatform(item.url) : 'web';
   const title = item.title || (lang === 'ar' ? 'بدون اسم' : 'Untitled');
   const badge = getFileBadge(item, lang);
+  const dateText = formatSavedDate(item.createdAt, lang);
 
   useEffect(() => {
     return () => {
@@ -111,7 +124,6 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
     window.speechSynthesis.speak(utterance);
   };
 
-  // إرسال العنصر الفردي بصيغته الأصلية (Word / Excel / PDF / فيديو / صورة / صوت / رابط)
   const shareSingleItem = async () => {
     try {
       const blobToSend = item.fileBlob || item.audioBlob;
@@ -132,7 +144,6 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
           return;
         }
 
-        // على الكمبيوتر: تنزيل الملف بصيغته الحقيقية لإرساله مباشرة عبر واتساب
         const url = URL.createObjectURL(blobToSend);
         const a = document.createElement('a');
         a.href = url;
@@ -142,7 +153,6 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
         return;
       }
 
-      // إذا كان رابطاً أو نصاً
       const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
       if (navigator.share) {
         await navigator.share({ title, text: shareText, url: item.url || item.mapUrl });
@@ -150,7 +160,6 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
         await navigator.clipboard?.writeText(shareText);
       }
     } catch {
-      // تجاهل إلغاء المستخدم
     }
   };
 
@@ -235,8 +244,8 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
         </div>
       )}
       <div className="p-3">
-        {/* شارة تحديد نوع الملف وحجمه بوضوح */}
-        <div className="mb-1.5 flex items-center justify-between gap-2">
+        {/* شارة تحديد نوع الملف + حجمه + تاريخ الحفظ */}
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-800">
               <span>{badge.icon}</span>
@@ -248,9 +257,9 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
               </span>
             )}
           </div>
-          {item.fileName && (
-            <span className="truncate text-[10px] text-faint max-w-[140px]" dir="ltr">
-              {item.fileName}
+          {dateText && (
+            <span className="text-[10px] font-medium text-faint">
+              📅 {dateText}
             </span>
           )}
         </div>
@@ -321,7 +330,6 @@ export default function ItemCard({ item, category, onDelete, onTogglePin }: Prop
             )
           )}
 
-          {/* زر إرسال العنصر/الملف الفردي بصيغته الأصلية */}
           <button
             onClick={shareSingleItem}
             className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 active:scale-95 transition-transform"
