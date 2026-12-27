@@ -74,7 +74,7 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
       return;
     }
     try {
-      recorderRef.current = await startVoiceRecorder(30000);
+      recorderRef.current = await startVoiceRecorder(120 * 60 * 1000);
       setAudioBlob(null);
       setRecording(true);
     } catch {
@@ -93,6 +93,11 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
       file: file || undefined,
       audioBlob: audioBlob || undefined,
     });
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.round(bytes / 1024)} KB`;
   };
 
   return (
@@ -189,7 +194,7 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*,.pdf"
+          accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
           className="hidden"
           onChange={(e) => onPickFile(e.target.files?.[0] || null)}
         />
@@ -199,7 +204,7 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
             file ? 'border-green-500/50 text-green-600' : 'border-line text-muted'
           }`}
         >
-          {file ? `✓ ${file.name} (${Math.round(file.size / 1024)} KB)` : `📎 ${t('attachFile')}`}
+          {file ? `✓ ${file.name} (${formatSize(file.size)})` : `📎 ${t('attachFile')}`}
         </button>
         {tooLarge && (
           <p className="mt-2 rounded-2xl bg-amber-50 border border-amber-500/40 p-2.5 text-xs text-amber-700 leading-relaxed">⚠️ {t('fileTooLarge')}</p>
