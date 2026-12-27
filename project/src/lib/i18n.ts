@@ -6,7 +6,7 @@ type Dict = Record<string, { en: string; ar: string }>;
 
 export const dict: Dict = {
   appName: { en: 'KeepTavo', ar: 'كيب تافو' },
-  tagline: { en: 'Your smart index — offline & ad-free', ar: 'فهرسك الذكي — بدون إنترنت وبدون إعلانات' },
+  tagline: { en: 'My smart file & link organizer — offline', ar: 'منظم ملفاتك وروابطك الذكي — بدون إنترنت' },
   // Activation
   activate: { en: 'Activate KeepTavo', ar: 'تنشيط كيب تافو' },
   activateHint: { en: 'Enter your license key to unlock the app on this device.', ar: 'أدخل مفتاح الترخيص لفتح التطبيق على هذا الجهاز.' },
@@ -24,7 +24,7 @@ export const dict: Dict = {
   },
   eulaAccept: { en: 'I understand & accept', ar: 'فهمت وأوافق' },
   // Home
-  searchPlaceholder: { en: 'Search your vault…', ar: 'ابحث في خزنتك…' },
+  searchPlaceholder: { en: 'Search your files & links…', ar: 'ابحث في ملفاتك وروابطك…' },
   voiceSearch: { en: 'Voice search', ar: 'البحث الصوتي' },
   listening: { en: 'Listening…', ar: 'جارٍ الاستماع…' },
   allItems: { en: 'All', ar: 'الكل' },
@@ -38,16 +38,16 @@ export const dict: Dict = {
   playVoice: { en: 'Play Voice Note', ar: 'تشغيل التسجيل الصوتي' },
   searchGoogle: { en: 'Search on Google', ar: 'ابحث في جوجل' },
   delete: { en: 'Delete', ar: 'حذف' },
-  emptyVault: { en: 'Your vault is empty. Tap + to save your first link, file or voice note.', ar: 'خزنتك فارغة. اضغط + لحفظ أول رابط أو ملف أو تسجيل صوتي.' },
+  emptyVault: { en: 'Your vault is empty. Tap + to save your first file, link or voice note.', ar: 'خزنتك فارغة. اضغط + لحفظ أول ملف أو رابط أو تسجيل صوتي.' },
   noResults: { en: 'Nothing found.', ar: 'لا توجد نتائج.' },
   saveFailed: { en: 'Could not save. Please try again.', ar: 'تعذر الحفظ. يرجى المحاولة مرة أخرى.' },
   speakerGuide: { en: 'Read guide', ar: 'اقرأ الدليل' },
   speakerGuideText: {
-    en: 'Welcome to KeepTavo. Tap the plus button to save links, files, or voice recordings. Tap a category to open it. Use the search bar on top to find anything, or tap the microphone to search by voice.',
-    ar: 'مرحبًا بك في كيب تافو. اضغط زر الزائد لحفظ الروابط أو الملفات أو تسجيل المحاضرات الصوتية. اضغط على أي فئة لفتحها. استخدم شريط البحث بالأعلى للعثور على أي شيء، أو اضغط على الميكروفون للبحث بالصوت.',
+    en: 'Welcome to KeepTavo. Tap the plus button to save files, links, or voice recordings. Tap a category to open it. Use the search bar on top to find anything, or tap the microphone to search by voice.',
+    ar: 'مرحبًا بك في كيب تافو. اضغط زر الزائد لحفظ الملفات أو الروابط أو تسجيل المحاضرات الصوتية. اضغط على أي فئة لفتحها. استخدم شريط البحث بالأعلى للعثور على أي شيء، أو اضغط على الميكروفون للبحث بالصوت.',
   },
   // Add modal
-  addTitle: { en: 'Save to Vault', ar: 'حفظ إلى الخزنة' },
+  addTitle: { en: 'Save to My Files', ar: 'حفظ إلى ملفاتي' },
   pasteLink: { en: 'Paste Link', ar: 'لصق الرابط' },
   linkPlaceholder: { en: 'Link or text (phone, map, caption…)', ar: 'رابط أو نص (هاتف، خريطة، وصف…)' },
   titleField: { en: 'Name', ar: 'الاسم' },
