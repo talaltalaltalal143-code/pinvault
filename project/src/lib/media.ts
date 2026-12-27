@@ -30,7 +30,7 @@ export interface VoiceRecorderHandle {
   stop: () => Promise<Blob>;
 }
 
-export async function startVoiceRecorder(maxMs = 30000): Promise<VoiceRecorderHandle> {
+export async function startVoiceRecorder(maxMs = 120 * 60 * 1000): Promise<VoiceRecorderHandle> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) =>
     MediaRecorder.isTypeSupported(m)
@@ -43,7 +43,7 @@ export async function startVoiceRecorder(maxMs = 30000): Promise<VoiceRecorderHa
   const stopped = new Promise<void>((resolve) => {
     rec.onstop = () => resolve();
   });
-  rec.start(250);
+  rec.start(1000);
   const timer = setTimeout(() => {
     if (rec.state !== 'inactive') rec.stop();
   }, maxMs);
