@@ -76,14 +76,19 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
   );
-  const [pinPrompt, setPinPrompt] = useState<{ categoryId: string } | null>(null);
-  const [unlocked, setUnlocked] = useState<string[]>(() => {
+
+  // إدارة الأرقام السرية للأقسام
+  const [lockedMap, setLockedMap] = useState<Record<string, string>>(() => {
     try {
-      return JSON.parse(sessionStorage.getItem('pv-unlocked') || '[]') as string[];
+      return JSON.parse(localStorage.getItem('kt-cat-pins') || '{}') as Record<string, string>;
     } catch {
-      return [];
+      return {};
     }
   });
+  const [pinModal, setPinModal] = useState<{
+    cat: Category;
+    mode: 'set' | 'unlock' | 'remove';
+  } | null>(null);
 
   const dir: 'ltr' | 'rtl' = lang === 'ar' ? 'rtl' : 'ltr';
   const t = useCallback((key: string) => tr(lang, key), [lang]);
@@ -227,6 +232,12 @@ export default function App() {
   const handleDeleteCategory = async (catId: string) => {
     setCategories((prev) => prev.filter((c) => c.id !== catId));
     setItems((prev) => prev.filter((i) => i.categoryId !== catId));
+    setLockedMap((prev) => {
+      const copy = { ...prev };
+      delete copy[catId];
+      localStorage.setItem('kt-cat-pins', JSON.stringify(copy));
+      return copy;
+    });
     if (openCategoryId === catId) {
       sessionStorage.removeItem('kt-open-cat');
       setScreen('home');
@@ -234,6 +245,15 @@ export default function App() {
     }
     await deleteCategory(catId);
     await reloadItems();
+  };
+
+  const handleToggleLock = (cat: Category) => {
+    const existingPin = lockedMap[cat.id];
+    if (existingPin) {
+      setPinModal({ cat, mode: 'remove' });
+    } else {
+      setPinModal({ cat, mode: 'set' });
+    }
   };
 
   const sharePack = async (cat: Category) => {
@@ -271,7 +291,6 @@ export default function App() {
       const payload = JSON.stringify(pack);
       const displayName = lang === 'ar' ? cat.nameAr : cat.nameEn;
       const safeName = displayName.replace(/\s+/g, '-');
-      // استخدام امتداد .keeptavo.txt بصيغة text/plain لأن أندرويد وآيفون يقبلان مشاركته مع كل التطبيقات
       const fileName = `${safeName}.keeptavo.txt`;
       const blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
       const shareFile = new File([blob], fileName, { type: 'text/plain' });
@@ -299,7 +318,6 @@ export default function App() {
     }
   };
 
-  // مشاركة مضمونة عبر جميع تطبيقات الهاتف والكمبيوتر
   const handleSystemShare = async () => {
     if (!readyPack) return;
 
@@ -310,7 +328,6 @@ export default function App() {
         : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
-      // 1. محاولة مشاركة الملف مباشرة (تعمل على أندرويد وآيفون وآيباد مع واتساب وتيليجرام وكل التطبيقات)
       try {
         await navigator.share({
           files: [readyPack.shareFile],
@@ -322,7 +339,6 @@ export default function App() {
         if ((err as { name?: string })?.name === 'AbortError') return;
       }
 
-      // 2. خطة بديلة فورية إذا رفض المتصفح إرفاق الملف (مثل متصفح الكمبيوتر): فتح مشاركة النص + تنزيل الملف
       try {
         const a = document.createElement('a');
         a.href = readyPack.downloadUrl;
@@ -340,7 +356,6 @@ export default function App() {
       }
     }
 
-    // 3. تنزيل مباشر مع إشعار واضح للمستخدم
     const a = document.createElement('a');
     a.href = readyPack.downloadUrl;
     a.download = readyPack.fileName;
@@ -448,12 +463,13 @@ export default function App() {
     const q = query.toLowerCase();
     return items.filter(
       (i) =>
-        i.title?.toLowerCase().includes(q) ||
-        i.caption?.toLowerCase().includes(q) ||
-        i.url?.toLowerCase().includes(q) ||
-        i.phones.some((p) => p.includes(q))
+        !lockedMap[i.categoryId] &&
+        (i.title?.toLowerCase().includes(q) ||
+          i.caption?.toLowerCase().includes(q) ||
+          i.url?.toLowerCase().includes(q) ||
+          i.phones.some((p) => p.includes(q)))
     );
-  }, [items, query]);
+  }, [items, query, lockedMap]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -465,20 +481,11 @@ export default function App() {
 
   const openCategory = (id: string) => {
     const cat = categories.find((c) => c.id === id);
-    if (cat?.pinHash && !unlocked.includes(id)) {
-      setPinPrompt({ categoryId: id });
+    if (!cat) return;
+    if (lockedMap[id]) {
+      setPinModal({ cat, mode: 'unlock' });
       return;
     }
-    sessionStorage.setItem('kt-open-cat', id);
-    setOpenCategoryId(id);
-    setScreen('category');
-  };
-
-  const unlockCategory = (id: string) => {
-    const next = [...unlocked, id];
-    setUnlocked(next);
-    sessionStorage.setItem('pv-unlocked', JSON.stringify(next));
-    setPinPrompt(null);
     sessionStorage.setItem('kt-open-cat', id);
     setOpenCategoryId(id);
     setScreen('category');
@@ -674,27 +681,31 @@ export default function App() {
                     </div>
                   ) : (
                     <>
-                      {pinnedItems.length > 0 && (
+                      {pinnedItems.filter((i) => !lockedMap[i.categoryId]).length > 0 && (
                         <div className="space-y-2">
                           <p className="text-xs font-bold text-amber-600 flex items-center gap-1">
                             <span>⭐</span> {lang === 'ar' ? 'المفضلة المثبتة' : 'Pinned Favorites'}
                           </p>
-                          {pinnedItems.map((item) => (
-                            <ItemCard
-                              key={item.id}
-                              item={item}
-                              category={categories.find((c) => c.id === item.categoryId)}
-                              onDelete={handleDelete}
-                              onTogglePin={handleTogglePin}
-                            />
-                          ))}
+                          {pinnedItems
+                            .filter((i) => !lockedMap[i.categoryId])
+                            .map((item) => (
+                              <ItemCard
+                                key={item.id}
+                                item={item}
+                                category={categories.find((c) => c.id === item.categoryId)}
+                                onDelete={handleDelete}
+                                onTogglePin={handleTogglePin}
+                              />
+                            ))}
                         </div>
                       )}
 
                       <CategoryGrid
                         categories={categories}
                         counts={counts}
+                        lockedMap={lockedMap}
                         onOpen={openCategory}
+                        onToggleLock={handleToggleLock}
                         onSharePack={sharePack}
                         onDeleteCategory={handleDeleteCategory}
                         onAddCustom={() => setShowNewCat(true)}
@@ -849,11 +860,34 @@ export default function App() {
           </div>
         )}
 
-        {pinPrompt && (
+        {pinModal && (
           <PinGateModal
-            categoryId={pinPrompt.categoryId}
-            onUnlock={unlockCategory}
-            onClose={() => setPinPrompt(null)}
+            cat={pinModal.cat}
+            mode={pinModal.mode}
+            expectedPin={lockedMap[pinModal.cat.id]}
+            onSetPin={(newPin) => {
+              const next = { ...lockedMap, [pinModal.cat.id]: newPin };
+              setLockedMap(next);
+              localStorage.setItem('kt-cat-pins', JSON.stringify(next));
+              setPinModal(null);
+              showNotice(lang === 'ar' ? '🔒 تم قفل القسم برقم سري بنجاح' : '🔒 Folder locked with PIN', 2500);
+            }}
+            onUnlock={() => {
+              const id = pinModal.cat.id;
+              setPinModal(null);
+              sessionStorage.setItem('kt-open-cat', id);
+              setOpenCategoryId(id);
+              setScreen('category');
+            }}
+            onRemovePin={() => {
+              const next = { ...lockedMap };
+              delete next[pinModal.cat.id];
+              setLockedMap(next);
+              localStorage.setItem('kt-cat-pins', JSON.stringify(next));
+              setPinModal(null);
+              showNotice(lang === 'ar' ? '🔓 تم إلغاء القفل عن القسم' : '🔓 Folder unlocked', 2500);
+            }}
+            onClose={() => setPinModal(null)}
           />
         )}
 
@@ -881,5 +915,121 @@ export default function App() {
         )}
       </div>
     </I18nContext.Provider>
+  );
+}
+
+function PinGateModal({
+  cat,
+  mode,
+  expectedPin,
+  onSetPin,
+  onUnlock,
+  onRemovePin,
+  onClose,
+}: {
+  cat: Category;
+  mode: 'set' | 'unlock' | 'remove';
+  expectedPin?: string;
+  onSetPin: (pin: string) => void;
+  onUnlock: () => void;
+  onRemovePin: () => void;
+  onClose: () => void;
+}) {
+  const { lang } = useI18n();
+  const isAr = lang === 'ar';
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+
+  const handleSubmit = () => {
+    if (pin.trim().length < 4) {
+      setErr(isAr ? 'أدخل 4 أرقام على الأقل' : 'Enter at least 4 digits');
+      return;
+    }
+    if (mode === 'set') {
+      onSetPin(pin.trim());
+      return;
+    }
+    if (pin.trim() !== expectedPin) {
+      setErr(isAr ? '❌ الرقم السري غير صحيح' : '❌ Incorrect PIN');
+      setPin('');
+      return;
+    }
+    if (mode === 'unlock') onUnlock();
+    if (mode === 'remove') onRemovePin();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
+      <div className="w-full max-w-xs rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">
+          {mode === 'set' ? '🔐' : '🔒'}
+        </div>
+        <h3 className="mt-3 text-base font-bold text-main">
+          {mode === 'set'
+            ? isAr
+              ? `قفل قسم "${cat.nameAr}"`
+              : `Lock "${cat.nameEn}"`
+            : mode === 'remove'
+              ? isAr
+                ? `إلغاء قفل "${cat.nameAr}"`
+                : `Unlock "${cat.nameEn}"`
+              : isAr
+                ? `أدخل الرقم السري لـ "${cat.nameAr}"`
+                : `Enter PIN for "${cat.nameEn}"`}
+        </h3>
+        <p className="mt-1 text-xs text-muted">
+          {mode === 'set'
+            ? isAr
+              ? 'اختر رقماً سرياً (4 أرقام) لحماية هذا المجلد'
+              : 'Choose a 4-digit PIN to protect this folder'
+            : isAr
+              ? 'أدخل الرقم السري للمتابعة'
+              : 'Enter folder PIN to continue'}
+        </p>
+
+        <input
+          type="password"
+          inputMode="numeric"
+          maxLength={8}
+          value={pin}
+          onChange={(e) => {
+            setPin(e.target.value.replace(/\D/g, ''));
+            setErr('');
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+          placeholder="••••"
+          autoFocus
+          className="mt-4 w-full rounded-2xl bg-soft border-2 border-line py-3 text-center text-xl font-bold tracking-[0.4em] text-main outline-none focus:border-rose-500"
+          dir="ltr"
+        />
+
+        {err && <p className="mt-2 text-xs font-bold text-red-600">{err}</p>}
+
+        <div className="mt-4 flex gap-2">
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-2xl bg-soft2 border border-line py-2.5 text-xs font-bold text-body"
+          >
+            {isAr ? 'إلغاء' : 'Cancel'}
+          </button>
+          <button
+            onClick={handleSubmit}
+            className="btn-gold flex-1 rounded-2xl py-2.5 text-xs font-bold shadow-sm"
+          >
+            {mode === 'set'
+              ? isAr
+                ? 'تأكيد القفل'
+                : 'Set PIN'
+              : mode === 'remove'
+                ? isAr
+                  ? 'إلغاء القفل'
+                  : 'Remove Lock'
+                : isAr
+                  ? 'فتح المجلد'
+                  : 'Open'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
