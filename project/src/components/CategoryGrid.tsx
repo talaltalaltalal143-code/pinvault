@@ -65,48 +65,19 @@ export default function CategoryGrid({
             }`}
             style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
           >
-            {/* أزرار القفل والنجمة في الزاوية العلوية */}
-            <div className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleLock?.(cat);
-                }}
-                title={
-                  isLocked
-                    ? lang === 'ar'
-                      ? 'القسم مقفل برقم سري (اضغط للإدارة)'
-                      : 'Folder locked with PIN'
-                    : lang === 'ar'
-                      ? 'قفل القسم برقم سري'
-                      : 'Lock folder with PIN'
-                }
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
-                  isLocked
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-soft2/90 text-muted hover:bg-rose-100'
-                }`}
-              >
-                {isLocked ? '🔒' : '🔓'}
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePinCat(cat.id);
-                }}
-                title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
-                  isPinned
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
-                    : 'bg-soft2/90 text-muted hover:bg-amber-100'
-                }`}
-              >
-                ⭐
-              </button>
-            </div>
+            {/* زر النجمة في الزاوية العلوية */}
+            <button
+              type="button"
+              onClick={() => togglePinCat(cat.id)}
+              title={lang === 'ar' ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
+              className={`absolute top-2.5 end-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
+                isPinned
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'bg-soft2/90 text-muted hover:bg-amber-100'
+              }`}
+            >
+              ⭐
+            </button>
 
             <button type="button" onClick={() => onOpen(cat.id)} className="w-full text-start">
               <div
@@ -127,11 +98,25 @@ export default function CategoryGrid({
               </p>
             </button>
 
-            <div className="mt-2.5 pt-2 border-t border-line/60 flex items-center gap-1.5">
+            {/* شريط الأزرار السفلي: قفل + إرسال + حذف */}
+            <div className="mt-2.5 pt-2 border-t border-line/60 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onToggleLock(cat)}
+                className={`flex items-center justify-center rounded-xl border py-1.5 px-2 text-[11px] font-bold active:scale-95 transition-transform ${
+                  isLocked
+                    ? 'bg-rose-600 border-rose-600 text-white'
+                    : 'bg-soft2 border-line text-main'
+                }`}
+                title={lang === 'ar' ? 'قفل برقم سري' : 'PIN Lock'}
+              >
+                {isLocked ? '🔒' : '🔓'}
+              </button>
+
               <button
                 type="button"
                 onClick={() => onSharePack(cat)}
-                className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-blue-50 border border-blue-200 py-1.5 px-1.5 text-[11px] font-bold text-blue-700 active:scale-95 transition-transform"
+                className="flex-1 flex items-center justify-center gap-0.5 rounded-xl bg-blue-50 border border-blue-200 py-1.5 px-1 text-[10px] font-bold text-blue-700 active:scale-95 transition-transform"
               >
                 <span>📤</span>
                 <span>{lang === 'ar' ? 'إرسال' : 'Send'}</span>
@@ -148,14 +133,14 @@ export default function CategoryGrid({
                   }
                 }}
                 onBlur={() => setConfirmId(null)}
-                className={`flex-1 flex items-center justify-center gap-1 rounded-xl border py-1.5 px-1.5 text-[11px] font-bold active:scale-95 transition-colors ${
+                className={`flex-1 flex items-center justify-center gap-0.5 rounded-xl border py-1.5 px-1 text-[10px] font-bold active:scale-95 transition-colors ${
                   isConfirming
                     ? 'bg-red-600 border-red-600 text-white'
                     : 'bg-red-50/70 border-red-200 text-red-600'
                 }`}
               >
                 <span>{isConfirming ? '✓' : '🗑'}</span>
-                <span>{isConfirming ? (lang === 'ar' ? 'تأكيد' : 'Sure?') : (lang === 'ar' ? 'حذف' : 'Delete')}</span>
+                <span>{isConfirming ? (lang === 'ar' ? 'تأكيد' : 'Sure?') : (lang === 'ar' ? 'حذف' : 'Del')}</span>
               </button>
             </div>
           </div>
