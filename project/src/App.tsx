@@ -77,18 +77,6 @@ export default function App() {
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
   );
 
-  const [lockedMap, setLockedMap] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('kt-cat-pins') || '{}') as Record<string, string>;
-    } catch {
-      return {};
-    }
-  });
-  const [pinModal, setPinModal] = useState<{
-    cat: Category;
-    mode: 'set' | 'unlock' | 'remove';
-  } | null>(null);
-
   const dir: 'ltr' | 'rtl' = lang === 'ar' ? 'rtl' : 'ltr';
   const t = useCallback((key: string) => tr(lang, key), [lang]);
   const i18n = useMemo(() => ({ lang, dir, t }), [lang, dir, t]);
@@ -146,6 +134,43 @@ export default function App() {
     }
   }, [boot]);
 
+  const showNotice = useCallback((msg: string, duration = 2500) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), duration);
+  }, []);
+
+  // فحص التذكيرات المستحقة كل 20 ثانية
+  useEffect(() => {
+    if (boot !== 'ready') return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((it) => {
+          if (it.reminderAt && it.reminderAt <= now) {
+            changed = true;
+            const label = it.title || 'KeepTavo';
+            showNotice(`⏰ ${lang === 'ar' ? 'تذكير:' : 'Reminder:'} ${label}`, 6000);
+            if ('Notification' in window && Notification.permission === 'granted') {
+              try {
+                new Notification('KeepTavo ⏰', { body: label, icon: '/icon.png.jpeg' });
+              } catch {
+                // ignore
+              }
+            }
+            const cleared = { ...it };
+            delete cleared.reminderAt;
+            putItem(cleared).catch(() => {});
+            return cleared;
+          }
+          return it;
+        });
+        return changed ? next : prev;
+      });
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [boot, lang, showNotice]);
+
   const acceptEula = async () => {
     const s = await getSettings();
     await saveSettings({ ...s, eulaAccepted: true });
@@ -167,11 +192,6 @@ export default function App() {
     document.documentElement.dir = dir;
   }, [lang, dir]);
 
-  const showNotice = (msg: string, duration = 2500) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), duration);
-  };
-
   const handleSave = (draft: ItemDraft) => {
     const parsed = extract(draft.text);
     const item: SavedItem = {
@@ -180,7 +200,7 @@ export default function App() {
       type: draft.type,
       title: draft.title || parsed.titleGuess || draft.text.slice(0, 60),
       url: parsed.url,
-      caption: draft.text.replace(/https?:\/\/\S+/g, '').trim() || undefined,
+      caption: draft.text.replace(/https?:\(\/\/\S+/\)g, '').trim() || undefined,
       phones: parsed.phones,
       whatsapp: parsed.whatsapp,
       mapUrl: parsed.mapUrl,
@@ -216,27 +236,55 @@ export default function App() {
     });
   };
 
-  const handleTogglePin = async (target: SavedItem) => {
+  const handleTogglePin = useCallback(async (target: SavedItem) => {
     const updated: SavedItem = { ...target, pinned: !target.pinned };
     setItems((prev) => prev.map((i) => (i.id === target.id ? updated : i)));
     await putItem(updated);
-  };
+  }, []);
 
-  const handleDelete = (id: string) => {
-    const snapshot = items;
-    setItems((prev) => prev.filter((i) => i.id !== id));
-    deleteItem(id).catch(() => setItems(snapshot));
-  };
+  const handleMoveItem = useCallback(
+    async (target: SavedItem, targetCategoryId: string) => {
+      const updated: SavedItem = { ...target, categoryId: targetCategoryId };
+      setItems((prev) => prev.map((i) => (i.id === target.id ? updated : i)));
+      await putItem(updated);
+      const dest = categories.find((c) => c.id === targetCategoryId);
+      const destName = dest ? (lang === 'ar' ? dest.nameAr : dest.nameEn) : '';
+      showNotice(lang === 'ar' ? `✅ تم النقل إلى قسم "${destName}"` : `✅ Moved to "${destName}"`, 2500);
+    },
+    [categories, lang, showNotice]
+  );
+
+  const handleSetReminder = useCallback(
+    async (target: SavedItem, reminderAt?: number) => {
+      const updated: SavedItem = { ...target, reminderAt };
+      setItems((prev) => prev.map((i) => (i.id === target.id ? updated : i)));
+      await putItem(updated);
+      showNotice(
+        reminderAt
+          ? lang === 'ar'
+            ? '⏰ تم ضبط التذكير بنجاح'
+            : '⏰ Reminder set'
+          : lang === 'ar'
+            ? 'تم إلغاء التذكير'
+            : 'Reminder cleared',
+        2500
+      );
+    },
+    [lang, showNotice]
+  );
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      const snapshot = items;
+      setItems((prev) => prev.filter((i) => i.id !== id));
+      deleteItem(id).catch(() => setItems(snapshot));
+    },
+    [items]
+  );
 
   const handleDeleteCategory = async (catId: string) => {
     setCategories((prev) => prev.filter((c) => c.id !== catId));
     setItems((prev) => prev.filter((i) => i.categoryId !== catId));
-    setLockedMap((prev) => {
-      const copy = { ...prev };
-      delete copy[catId];
-      localStorage.setItem('kt-cat-pins', JSON.stringify(copy));
-      return copy;
-    });
     if (openCategoryId === catId) {
       sessionStorage.removeItem('kt-open-cat');
       setScreen('home');
@@ -244,15 +292,6 @@ export default function App() {
     }
     await deleteCategory(catId);
     await reloadItems();
-  };
-
-  const handleToggleLock = (cat: Category) => {
-    const existingPin = lockedMap[cat.id];
-    if (existingPin) {
-      setPinModal({ cat, mode: 'remove' });
-    } else {
-      setPinModal({ cat, mode: 'set' });
-    }
   };
 
   const sharePack = async (cat: Category) => {
@@ -328,11 +367,7 @@ export default function App() {
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({
-          files: [readyPack.shareFile],
-          title: shareTitle,
-          text: shareText,
-        });
+        await navigator.share({ files: [readyPack.shareFile], title: shareTitle, text: shareText });
         return;
       } catch (err: unknown) {
         if ((err as { name?: string })?.name === 'AbortError') return;
@@ -343,7 +378,6 @@ export default function App() {
         a.href = readyPack.downloadUrl;
         a.download = readyPack.fileName;
         a.click();
-
         await navigator.share({
           title: shareTitle,
           text: `${shareText} (${readyPack.fileName})`,
@@ -462,13 +496,12 @@ export default function App() {
     const q = query.toLowerCase();
     return items.filter(
       (i) =>
-        !lockedMap[i.categoryId] &&
-        (i.title?.toLowerCase().includes(q) ||
-          i.caption?.toLowerCase().includes(q) ||
-          i.url?.toLowerCase().includes(q) ||
-          i.phones.some((p) => p.includes(q)))
+        i.title?.toLowerCase().includes(q) ||
+        i.caption?.toLowerCase().includes(q) ||
+        i.url?.toLowerCase().includes(q) ||
+        i.phones.some((p) => p.includes(q))
     );
-  }, [items, query, lockedMap]);
+  }, [items, query]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -479,20 +512,12 @@ export default function App() {
   const openCat = categories.find((c) => c.id === openCategoryId);
 
   const openCategory = (id: string) => {
-    const cat = categories.find((c) => c.id === id);
-    if (!cat) return;
-    if (lockedMap[id]) {
-      setPinModal({ cat, mode: 'unlock' });
-      return;
-    }
     sessionStorage.setItem('kt-open-cat', id);
     setOpenCategoryId(id);
     setScreen('category');
   };
 
-  if (boot === 'loading') {
-    return <div className="min-h-dvh bg-app" />;
-  }
+  if (boot === 'loading') return <div className="min-h-dvh bg-app" />;
 
   if (boot === 'activation') {
     return (
@@ -582,7 +607,6 @@ export default function App() {
                       <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
                     </div>
                   </div>
-
                   <button
                     onClick={toggleLang}
                     className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm active:scale-95 transition-transform"
@@ -672,39 +696,41 @@ export default function App() {
                             key={item.id}
                             item={item}
                             category={categories.find((c) => c.id === item.categoryId)}
+                            categories={categories}
                             onDelete={handleDelete}
                             onTogglePin={handleTogglePin}
+                            onMoveItem={handleMoveItem}
+                            onSetReminder={handleSetReminder}
                           />
                         ))
                       )}
                     </div>
                   ) : (
                     <>
-                      {pinnedItems.filter((i) => !lockedMap[i.categoryId]).length > 0 && (
+                      {pinnedItems.length > 0 && (
                         <div className="space-y-2">
                           <p className="text-xs font-bold text-amber-600 flex items-center gap-1">
                             <span>⭐</span> {lang === 'ar' ? 'المفضلة المثبتة' : 'Pinned Favorites'}
                           </p>
-                          {pinnedItems
-                            .filter((i) => !lockedMap[i.categoryId])
-                            .map((item) => (
-                              <ItemCard
-                                key={item.id}
-                                item={item}
-                                category={categories.find((c) => c.id === item.categoryId)}
-                                onDelete={handleDelete}
-                                onTogglePin={handleTogglePin}
-                              />
-                            ))}
+                          {pinnedItems.map((item) => (
+                            <ItemCard
+                              key={item.id}
+                              item={item}
+                              category={categories.find((c) => c.id === item.categoryId)}
+                              categories={categories}
+                              onDelete={handleDelete}
+                              onTogglePin={handleTogglePin}
+                              onMoveItem={handleMoveItem}
+                              onSetReminder={handleSetReminder}
+                            />
+                          ))}
                         </div>
                       )}
 
                       <CategoryGrid
                         categories={categories}
                         counts={counts}
-                        lockedMap={lockedMap}
                         onOpen={openCategory}
-                        onToggleLock={handleToggleLock}
                         onSharePack={sharePack}
                         onDeleteCategory={handleDeleteCategory}
                         onAddCustom={() => setShowNewCat(true)}
@@ -754,8 +780,11 @@ export default function App() {
                           key={item.id}
                           item={item}
                           category={openCat}
+                          categories={categories}
                           onDelete={handleDelete}
                           onTogglePin={handleTogglePin}
+                          onMoveItem={handleMoveItem}
+                          onSetReminder={handleSetReminder}
                         />
                       ))
                   )}
@@ -780,9 +809,7 @@ export default function App() {
         {readyPack && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
             <div className="w-full max-w-sm rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-3xl">
-                📦
-              </div>
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-3xl">📦</div>
               <h3 className="mt-3 text-base font-bold text-main">
                 {lang === 'ar' ? `قسم "${readyPack.catName}" جاهز` : `"${readyPack.catName}" is Ready`}
               </h3>
@@ -848,187 +875,4 @@ export default function App() {
 
         {showNewCat && (
           <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
-            <NewCategoryModal
-              onClose={() => setShowNewCat(false)}
-              onCreate={async (cat) => {
-                await addCustomCategory(cat);
-                await reloadItems();
-                setShowNewCat(false);
-              }}
-            />
-          </div>
-        )}
-
-        {pinModal && (
-          <PinGateModal
-            cat={pinModal.cat}
-            mode={pinModal.mode}
-            expectedPin={lockedMap[pinModal.cat.id]}
-            onSetPin={(newPin) => {
-              const next = { ...lockedMap, [pinModal.cat.id]: newPin };
-              setLockedMap(next);
-              localStorage.setItem('kt-cat-pins', JSON.stringify(next));
-              setPinModal(null);
-              showNotice(lang === 'ar' ? '🔒 تم قفل القسم برقم سري بنجاح' : '🔒 Folder locked with PIN', 2500);
-            }}
-            onUnlock={() => {
-              const id = pinModal.cat.id;
-              setPinModal(null);
-              sessionStorage.setItem('kt-open-cat', id);
-              setOpenCategoryId(id);
-              setScreen('category');
-            }}
-            onRemovePin={() => {
-              const next = { ...lockedMap };
-              delete next[pinModal.cat.id];
-              setLockedMap(next);
-              localStorage.setItem('kt-cat-pins', JSON.stringify(next));
-              setPinModal(null);
-              showNotice(lang === 'ar' ? '🔓 تم إلغاء القفل عن القسم' : '🔓 Folder unlocked', 2500);
-            }}
-            onClose={() => setPinModal(null)}
-          />
-        )}
-
-        {toast && (
-          <div className="fixed inset-x-0 top-20 z-50 flex justify-center px-6">
-            <div className="rounded-2xl bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-xl animate-slide-up">
-              {toast}
-            </div>
-          </div>
-        )}
-
-        {quotaError && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-app px-6">
-            <div className="max-w-sm rounded-3xl bg-card border border-red-500/30 p-6 text-center shadow-xl">
-              <span className="text-4xl">📵</span>
-              <p className="mt-3 text-sm text-body leading-relaxed">{tr(lang, 'quotaExceeded')}</p>
-              <button
-                onClick={() => setQuotaError(false)}
-                className="btn-gold mt-5 w-full rounded-2xl py-3 text-sm font-bold"
-              >
-                {tr(lang, 'back')}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </I18nContext.Provider>
-  );
-}
-
-function PinGateModal({
-  cat,
-  mode,
-  expectedPin,
-  onSetPin,
-  onUnlock,
-  onRemovePin,
-  onClose,
-}: {
-  cat: Category;
-  mode: 'set' | 'unlock' | 'remove';
-  expectedPin?: string;
-  onSetPin: (pin: string) => void;
-  onUnlock: () => void;
-  onRemovePin: () => void;
-  onClose: () => void;
-}) {
-  const { lang } = useI18n();
-  const isAr = lang === 'ar';
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState('');
-
-  const handleSubmit = () => {
-    if (pin.trim().length < 4) {
-      setErr(isAr ? 'أدخل 4 أرقام على الأقل' : 'Enter at least 4 digits');
-      return;
-    }
-    if (mode === 'set') {
-      onSetPin(pin.trim());
-      return;
-    }
-    if (pin.trim() !== expectedPin) {
-      setErr(isAr ? '❌ الرقم السري غير صحيح' : '❌ Incorrect PIN');
-      setPin('');
-      return;
-    }
-    if (mode === 'unlock') onUnlock();
-    if (mode === 'remove') onRemovePin();
-  };
-
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
-      <div className="w-full max-w-xs rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">
-          {mode === 'set' ? '🔐' : '🔒'}
-        </div>
-        <h3 className="mt-3 text-base font-bold text-main">
-          {mode === 'set'
-            ? isAr
-              ? `قفل قسم "${cat.nameAr}"`
-              : `Lock "${cat.nameEn}"`
-            : mode === 'remove'
-              ? isAr
-                ? `إلغاء قفل "${cat.nameAr}"`
-                : `Unlock "${cat.nameEn}"`
-              : isAr
-                ? `أدخل الرقم السري لـ "${cat.nameAr}"`
-                : `Enter PIN for "${cat.nameEn}"`}
-        </h3>
-        <p className="mt-1 text-xs text-muted">
-          {mode === 'set'
-            ? isAr
-              ? 'اختر رقماً سرياً (4 أرقام) لحماية هذا المجلد'
-              : 'Choose a 4-digit PIN to protect this folder'
-            : isAr
-              ? 'أدخل الرقم السري للمتابعة'
-              : 'Enter folder PIN to continue'}
-        </p>
-
-        <input
-          type="password"
-          inputMode="numeric"
-          maxLength={8}
-          value={pin}
-          onChange={(e) => {
-            setPin(e.target.value.replace(/\D/g, ''));
-            setErr('');
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-          placeholder="••••"
-          autoFocus
-          className="mt-4 w-full rounded-2xl bg-soft border-2 border-line py-3 text-center text-xl font-bold tracking-[0.4em] text-main outline-none focus:border-rose-500"
-          dir="ltr"
-        />
-
-        {err && <p className="mt-2 text-xs font-bold text-red-600">{err}</p>}
-
-        <div className="mt-4 flex gap-2">
-          <button
-            onClick={onClose}
-            className="flex-1 rounded-2xl bg-soft2 border border-line py-2.5 text-xs font-bold text-body"
-          >
-            {isAr ? 'إلغاء' : 'Cancel'}
-          </button>
-          <button
-            onClick={handleSubmit}
-            className="btn-gold flex-1 rounded-2xl py-2.5 text-xs font-bold shadow-sm"
-          >
-            {mode === 'set'
-              ? isAr
-                ? 'تأكيد القفل'
-                : 'Set PIN'
-              : mode === 'remove'
-                ? isAr
-                  ? 'إلغاء القفل'
-                  : 'Remove Lock'
-                : isAr
-                  ? 'فتح المجلد'
-                  : 'Open'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+            <NewCategory
