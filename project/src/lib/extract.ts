@@ -24,13 +24,11 @@ export function extractPublisher(url?: string): string | undefined {
     const host = u.hostname.replace('www.', '').toLowerCase();
     const parts = u.pathname.split('/').filter(Boolean);
 
-    // TikTok: /@username/video/...
     if (host.includes('tiktok.com')) {
       const at = parts.find((p) => p.startsWith('@'));
       if (at) return at;
     }
 
-    // Instagram: /username/ or /p/code/ or /reel/code/
     if (host.includes('instagram.com') && parts.length > 0) {
       const first = parts[0].toLowerCase();
       if (!['p', 'reel', 'reels', 'stories', 'explore', 'tv', 'share'].includes(first)) {
@@ -38,18 +36,15 @@ export function extractPublisher(url?: string): string | undefined {
       }
     }
 
-    // YouTube: /@channel
     if (host.includes('youtube.com') && parts.length > 0 && parts[0].startsWith('@')) {
       return parts[0];
     }
 
-    // Snapchat: /add/username or /@username
     if (host.includes('snapchat.com') && parts.length > 0) {
       if (parts[0] === 'add' && parts[1]) return `@${parts[1]}`;
       if (parts[0].startsWith('@')) return parts[0];
     }
 
-    // X / Twitter: /username/status/...
     if ((host === 'x.com' || host === 'twitter.com') && parts.length > 0) {
       const first = parts[0].toLowerCase();
       if (!['i', 'home', 'explore', 'search', 'hashtag'].includes(first)) {
@@ -173,7 +168,7 @@ export function detectPlatform(text: string): string {
 
 export function googleSearchUrl(query: string): string {
   const clean = cleanSubjectName(query) || query.trim();
-  return `https://www.google.com/search?q=${encodeURIComponent(clean)}`;
+  return `https://google.com{encodeURIComponent(clean)}`;
 }
 
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
@@ -229,16 +224,15 @@ export function thumbnailForUrl(url: string | undefined): string | undefined {
     const u = new URL(url);
     const host = u.hostname.replace('www.', '').toLowerCase();
 
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+    if (host === 'youtube.com' || host === 'youtube.com' || host === 'youtu.be') {
       const id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
-      if (id && /^[\w-]{6,20}$/.test(id)) return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+      if (id && /^[\w-]{6,20}$/.test(id)) return `https://ytimg.com{id}/mqdefault.jpg`;
     }
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
-      return `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
+      return `https://tiktok.com{encodeURIComponent(url)}`;
     }
-    if (host === 'img.youtube.com') return url;
+    if (host === 'youtube.com') return url;
 
-    // عدم عرض شعارات منصات التواصل العامة كصورة للموضوع
     return undefined;
   } catch {
     return undefined;
