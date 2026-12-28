@@ -1,587 +1,240 @@
-import { memo, useEffect, useMemo, useState } from 'react';
-import type { Category, SavedItem } from '@/lib/types';
-import {
-  extractPublisher,
-  googleSearchUrl,
-  mapsUrl,
-  platformIcon,
-  detectPlatform,
-  thumbnailForUrl,
-  whatsappUrl,
-} from '@/lib/extract';
-import { getCategories, putItem } from '@/lib/db';
-import { useI18n } from '@/lib/i18n';
+import type { Lang } from './i18n';
 
-interface Props {
-  item: SavedItem;
-  category?: Category;
-  categories?: Category[];
-  onDelete: (id: string) => void;
-  onTogglePin?: (item: SavedItem) => void;
-  onMoveItem?: (item: SavedItem, targetCategoryId: string) => void;
-  onSetReminder?: (item: SavedItem, reminderAt?: number) => void;
+export interface ExtractResult {
+  url?: string;
+  phones: string[];
+  whatsapp?: string;
+  mapUrl?: string;
+  titleGuess?: string;
 }
 
-function formatByteSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '';
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const URL_RE = /(https?:\/\/[^\s<>"']+)/i;
+const PHONE_RE = /(\+?\d[\d\s\-().]{7,}\d)/g;
+const MAPS_RE = /(https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps[^\s<>"']*|maps\.google\.[a-z.]+[^\s<>"']*|maps\.app\.goo\.gl\/[^\s<>"']*|goo\.gl\/maps\/[^\s<>"']*))/i;
+const WA_RE = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)(\+?\d{6,20})/i;
+
+function normalizePhone(raw: string): string {
+  return raw.replace(/[\s\-().]/g, '');
 }
 
-function formatSavedDate(ts: number, lang: 'en' | 'ar'): string {
+export function extractPublisher(url?: string): string | undefined {
+  if (!url) return undefined;
   try {
-    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-    }).format(new Date(ts));
+    const u = new URL(url);
+    const host = u.hostname.replace('www.', '').toLowerCase();
+    const parts = u.pathname.split('/').filter(Boolean);
+
+    if (host.includes('tiktok.com')) {
+      const at = parts.find((p) => p.startsWith('@'));
+      if (at) return at;
+    }
+
+    if (host.includes('instagram.com') && parts.length > 0) {
+      const first = parts[0].toLowerCase();
+      if (!['p', 'reel', 'reels', 'stories', 'explore', 'tv', 'share'].includes(first)) {
+        return `@${parts[0]}`;
+      }
+    }
+
+    if (host.includes('youtube.com') && parts.length > 0 && parts[0].startsWith('@')) {
+      return parts[0];
+    }
+
+    if (host.includes('snapchat.com') && parts.length > 0) {
+      if (parts[0] === 'add' && parts[1]) return `@${parts[1]}`;
+      if (parts[0].startsWith('@')) return parts[0];
+    }
+
+    if ((host === 'x.com' || host === 'twitter.com') && parts.length > 0) {
+      const first = parts[0].toLowerCase();
+      if (!['i', 'home', 'explore', 'search', 'hashtag'].includes(first)) {
+        return `@${parts[0]}`;
+      }
+    }
   } catch {
-    return '';
+    return undefined;
   }
+  return undefined;
 }
 
-function formatReminderTime(ts: number, lang: 'en' | 'ar'): string {
-  try {
-    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(ts));
-  } catch {
-    return '';
-  }
+function cleanSubjectName(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post)\b/gi, '')
+    .replace(/[@#|_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label: string; sizeText: string } {
-  const name = (item.fileName || '').toLowerCase();
-  const type = (item.fileType || '').toLowerCase();
-  const sizeText = formatByteSize(item.fileBlob?.size || item.audioBlob?.size);
+export function extract(text: string): ExtractResult {
+  const res: ExtractResult = { phones: [] };
+  if (!text) return res;
 
-  if (item.audioBlob || type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|webm)$/.test(name)) {
-    return { icon: '🎙️', label: lang === 'ar' ? 'صوتي' : 'Audio', sizeText };
+  const mapMatch = text.match(MAPS_RE);
+  if (mapMatch) res.mapUrl = mapMatch[1];
+
+  const urlMatch = text.match(URL_RE);
+  if (urlMatch) res.url = urlMatch[1];
+
+  const waMatch = text.match(WA_RE);
+  if (waMatch) {
+    res.whatsapp = normalizePhone(waMatch[1]);
+    if (!res.phones.includes(res.whatsapp)) res.phones.push(res.whatsapp);
   }
-  if (type.startsWith('video/') || /\.(mp4|mov|avi|mkv)$/.test(name)) {
-    return { icon: '🎬', label: lang === 'ar' ? 'فيديو' : 'Video', sizeText };
+
+  const phoneMatches = text.match(PHONE_RE) || [];
+  for (const p of phoneMatches) {
+    const norm = normalizePhone(p);
+    const digits = norm.replace(/\D/g, '');
+    if (digits.length >= 8 && digits.length <= 16 && !/^(19|20)\d{2}/.test(digits)) {
+      if (!res.phones.includes(norm)) res.phones.push(norm);
+    }
   }
-  if (type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg)$/.test(name)) {
-    return { icon: '🖼️', label: lang === 'ar' ? 'صورة' : 'Image', sizeText };
+  if (!res.whatsapp && res.phones.length > 0) {
+    res.whatsapp = res.phones[0];
   }
-  if (type.includes('pdf') || name.endsWith('.pdf')) {
-    return { icon: '📕', label: 'PDF', sizeText };
-  }
-  if (/\.(doc|docx)$/.test(name) || type.includes('word')) {
-    return { icon: '📘', label: 'Word', sizeText };
-  }
-  if (/\.(xls|xlsx|csv)$/.test(name) || type.includes('excel') || type.includes('spreadsheet')) {
-    return { icon: '📗', label: 'Excel', sizeText };
-  }
-  if (/\.(ppt|pptx)$/.test(name) || type.includes('powerpoint') || type.includes('presentation')) {
-    return { icon: '📙', label: 'PPT', sizeText };
-  }
-  if (/\.(zip|rar|7z)$/.test(name)) {
-    return { icon: '🗜️', label: 'ZIP', sizeText };
-  }
-  if (item.fileBlob) {
-    const ext = name.split('.').pop()?.toUpperCase();
-    return { icon: '📄', label: ext || (lang === 'ar' ? 'ملف' : 'File'), sizeText };
-  }
-  if (item.mapUrl) {
-    return { icon: '🗺️', label: lang === 'ar' ? 'خريطة' : 'Map', sizeText: '' };
-  }
-  if (item.url) {
-    return { icon: '🔗', label: lang === 'ar' ? 'رابط' : 'Link', sizeText: '' };
-  }
-  return { icon: '📝', label: lang === 'ar' ? 'ملاحظة' : 'Note', sizeText: '' };
+
+  res.titleGuess = guessTitle(text, res.url);
+  return res;
 }
 
-function ItemCard({ item, categories, onDelete, onTogglePin, onMoveItem, onSetReminder }: Props) {
-  const { t, lang } = useI18n();
-  const isAr = lang === 'ar';
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [statusNote, setStatusNote] = useState('');
-  const [showMoveMenu, setShowMoveMenu] = useState(false);
-  const [showReminderMenu, setShowReminderMenu] = useState(false);
-  const [customDateTime, setCustomDateTime] = useState('');
-  const [allCats, setAllCats] = useState<Category[]>(categories || []);
-  const [localReminder, setLocalReminder] = useState<number | undefined>(item.reminderAt);
-  const [movedOut, setMovedOut] = useState(false);
+function guessTitle(text: string, url?: string): string | undefined {
+  const cleaned = text
+    .replace(URL_RE, '')
+    .replace(MAPS_RE, '')
+    .replace(PHONE_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length >= 2) return cleaned.slice(0, 80);
 
-  useEffect(() => {
-    setLocalReminder(item.reminderAt);
-  }, [item.reminderAt]);
+  const publisher = extractPublisher(url);
+  if (publisher) return publisher;
 
-  useEffect(() => {
-    if (categories && categories.length > 0) {
-      setAllCats(categories);
-    } else {
-      getCategories().then(setAllCats).catch(() => {});
-    }
-  }, [categories]);
-
-  const platform = useMemo(() => (item.url ? detectPlatform(item.url) : 'web'), [item.url]);
-  const publisher = useMemo(() => extractPublisher(item.url), [item.url]);
-  const title = useMemo(() => {
-    const raw = (item.title || '').trim();
-    if (!raw || /^(instagram\.com|tiktok\.com|youtube\.com|snapchat\.com|facebook\.com)$/i.test(raw)) {
-      return publisher || raw || (isAr ? 'بدون اسم' : 'Untitled');
-    }
-    return raw;
-  }, [item.title, publisher, isAr]);
-
-  const badge = useMemo(() => getFileBadge(item, lang), [item, lang]);
-  const dateText = useMemo(() => formatSavedDate(item.createdAt, lang), [item.createdAt, lang]);
-
-  useEffect(() => {
-    if (!item.thumbBlob) {
-      setThumbUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(item.thumbBlob);
-    setThumbUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [item.thumbBlob]);
-
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
-  }, []);
-
-  const flashNote = (msg: string, ms = 3500) => {
-    setStatusNote(msg);
-    setTimeout(() => setStatusNote(''), ms);
-  };
-
-  const toggleSpeak = () => {
-    if (!('speechSynthesis' in window)) return;
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const textToRead = [title, item.caption].filter(Boolean).join('. ');
-    if (!textToRead) return;
-
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.lang = /[\u0600-\u06FF]/.test(textToRead) ? 'ar-SA' : 'en-US';
-    utterance.rate = 0.95;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const openAttachedFile = () => {
-    if (!item.fileBlob) return;
-    const url = URL.createObjectURL(item.fileBlob);
-    window.open(url, '_blank', 'noopener,noreferrer');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  };
-
-  const triggerDownload = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    flashNote(isAr ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل' : '✅ File downloaded! Attach it in WhatsApp or email', 4500);
-  };
-
-  const shareSingleItem = async () => {
-    const blobToSend = item.fileBlob || item.audioBlob;
-    if (blobToSend) {
-      const defaultName = item.audioBlob
-        ? `${title.replace(/\s+/g, '_')}.webm`
-        : item.fileName || `${title.replace(/\s+/g, '_')}`;
-      if (/\.(doc|docx|xls|xlsx|ppt|pptx|zip|rar)$/i.test(defaultName)) {
-        triggerDownload(blobToSend, defaultName);
-        return;
-      }
-      const fileToShare = new File([blobToSend], defaultName, {
-        type: blobToSend.type || item.fileType || 'application/octet-stream',
-      });
-      if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files: [fileToShare] })) {
-        try {
-          await navigator.share({ files: [fileToShare], title, text: item.caption || title });
-          return;
-        } catch (err: unknown) {
-          if ((err as { name?: string })?.name === 'AbortError') return;
-        }
-      }
-      triggerDownload(blobToSend, defaultName);
-      return;
-    }
-
-    const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ title, text: shareText, url: item.url || item.mapUrl });
-        return;
-      } catch (err: unknown) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }
+  if (url) {
     try {
-      await navigator.clipboard?.writeText(shareText);
-      flashNote(isAr ? '✅ تم نسخ الرابط والمعلومات للمشاركة' : '✅ Link copied to share', 3000);
-    } catch {}
-  };
-
-  const handleMove = async (targetCat: Category) => {
-    setShowMoveMenu(false);
-    if (onMoveItem) {
-      onMoveItem(item, targetCat.id);
-      return;
+      const u = new URL(url);
+      return u.hostname.replace('www.', '');
+    } catch {
+      return undefined;
     }
-    await putItem({ ...item, categoryId: targetCat.id });
-    setMovedOut(true);
-  };
-
-  const applyReminder = async (ts?: number) => {
-    if (ts && 'Notification' in window && Notification.permission === 'default') {
-      try {
-        await Notification.requestPermission();
-      } catch {}
-    }
-    setLocalReminder(ts);
-    setShowReminderMenu(false);
-    if (onSetReminder) {
-      onSetReminder(item, ts);
-    } else {
-      await putItem({ ...item, reminderAt: ts });
-    }
-    flashNote(
-      ts ? (isAr ? '⏰ تم ضبط التذكير بنجاح' : '⏰ Reminder set') : isAr ? 'تم إلغاء التذكير' : 'Reminder cleared',
-      3000
-    );
-  };
-
-  const remoteThumb = useMemo(() => thumbnailForUrl(item.url), [item.url]);
-  const [tikTokThumb, setTikTokThumb] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (remoteThumb && remoteThumb.includes('tiktok.com')) {
-      fetch(remoteThumb)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: { thumbnail_url?: string } | null) => {
-          if (!cancelled && data?.thumbnail_url) setTikTokThumb(data.thumbnail_url);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [remoteThumb]);
-
-  const searchSubject = [title, item.caption].filter(Boolean).join(' ');
-  const openGoogleSearch = () => {
-    window.open(googleSearchUrl(searchSubject), '_blank', 'noopener,noreferrer');
-  };
-
-  const openAudio = () => {
-    if (!item.audioBlob) return;
-    const url = URL.createObjectURL(item.audioBlob);
-    const a = new Audio(url);
-    a.onended = () => {
-      setPlaying(false);
-      URL.revokeObjectURL(url);
-    };
-    setPlaying(true);
-    a.play().catch(() => {
-      setPlaying(false);
-      URL.revokeObjectURL(url);
-    });
-  };
-
-  if (movedOut) return null;
-
-  const validThumb =
-    thumbUrl || (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined));
-
-  return (
-    <div className={`card-3d rounded-xl overflow-hidden ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
-      <div className="p-2.5">
-        <div className="flex items-start gap-2.5">
-          {/* صورة مصغرة جانبية صغيرة فقط عند توفر صورة حقيقية */}
-          {validThumb && (
-            <img
-              src={validThumb}
-              alt=""
-              className="h-14 w-14 shrink-0 rounded-xl object-cover bg-soft border border-line"
-              loading="lazy"
-              decoding="async"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          )}
-
-          <div className="flex-1 min-w-0">
-            {/* صف الشارات المدمج: نوع الملف + الحجم + الناشر + التاريخ */}
-            <div className="flex flex-wrap items-center gap-1 mb-1">
-              <span className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
-                <span>{badge.icon}</span>
-                <span>{badge.label}</span>
-              </span>
-              {badge.sizeText && (
-                <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" dir="ltr">
-                  {badge.sizeText}
-                </span>
-              )}
-              {publisher && (
-                <span className="rounded-md bg-pink-50 border border-pink-200 px-1.5 py-0.5 text-[10px] font-bold text-pink-800" dir="ltr">
-                  {platformIcon(platform)} {publisher}
-                </span>
-              )}
-              {localReminder && (
-                <span className="rounded-md bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
-                  ⏰ {formatReminderTime(localReminder, lang)}
-                </span>
-              )}
-              {dateText && <span className="ms-auto text-[10px] text-faint">{dateText}</span>}
-            </div>
-
-            {/* صف العنوان + أزرار التحكم السريعة */}
-            <div className="flex items-start justify-between gap-1.5">
-              <h3 className="text-[13px] font-bold text-main leading-snug line-clamp-1 flex-1">{title}</h3>
-              <div className="flex items-center gap-1 shrink-0">
-                {onTogglePin && (
-                  <button
-                    type="button"
-                    onClick={() => onTogglePin(item)}
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
-                      item.pinned ? 'bg-amber-400 text-slate-950' : 'bg-soft2 text-muted'
-                    }`}
-                  >
-                    ⭐
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={toggleSpeak}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main'
-                  }`}
-                >
-                  {speaking ? '⏹' : '🔊'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
-                  onBlur={() => setConfirming(false)}
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
-                    confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
-                  }`}
-                >
-                  {confirming ? '✓' : '🗑'}
-                </button>
-              </div>
-            </div>
-
-            {item.caption && <p className="mt-0.5 text-[11px] text-muted line-clamp-1">{item.caption}</p>}
-            {item.phones.length > 0 && (
-              <p className="mt-0.5 text-[10px] text-sky-600 font-medium" dir="ltr">
-                📞 {item.phones.join(' · ')}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* شريط الأزرار المدمج في صف واحد نظيف */}
-        <div className="mt-2 pt-1.5 border-t border-line/60 flex flex-wrap gap-1">
-          {(item.mapUrl || item.categoryId === 'cat-food' || item.categoryId === 'cat-services') && (
-            <a
-              href={mapsUrl(item.mapUrl, searchSubject)}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
-            >
-              <span>📍</span> {t('takeMeThere')}
-            </a>
-          )}
-
-          {item.whatsapp && (
-            <a
-              href={whatsappUrl(item.whatsapp)}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
-            >
-              <span>💬</span> {t('whatsapp')}
-            </a>
-          )}
-
-          {item.url && (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
-            >
-              <span>{platformIcon(platform)}</span> {t('openLink')}
-            </a>
-          )}
-
-          {item.fileBlob && (
-            <button
-              type="button"
-              onClick={openAttachedFile}
-              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
-            >
-              <span>{badge.icon}</span> {t('viewFile')}
-            </button>
-          )}
-
-          {item.audioBlob && (
-            <button
-              type="button"
-              onClick={openAudio}
-              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
-            >
-              <span>{playing ? '⏸️' : '▶️'}</span> {t('playVoice')}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={shareSingleItem}
-            className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-700"
-          >
-            <span>📤</span> {isAr ? 'إرسال' : 'Send'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowMoveMenu((v) => !v);
-              setShowReminderMenu(false);
-            }}
-            className="flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[10px] font-bold text-amber-800"
-          >
-            <span>📁</span> {isAr ? 'نقل' : 'Move'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowReminderMenu((v) => !v);
-              setShowMoveMenu(false);
-            }}
-            className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${
-              localReminder ? 'bg-purple-600 border-purple-600 text-white' : 'bg-purple-50 border-purple-200 text-purple-800'
-            }`}
-          >
-            <span>⏰</span> {isAr ? 'تذكير' : 'Remind'}
-          </button>
-
-          {searchSubject && (
-            <button
-              type="button"
-              onClick={openGoogleSearch}
-              className="flex items-center gap-1 rounded-full bg-soft border border-line px-2 py-1 text-[10px] font-semibold text-body"
-            >
-              <span>🔍</span> {t('searchGoogle')}
-            </button>
-          )}
-        </div>
-
-        {showMoveMenu && (
-          <div className="mt-2 rounded-xl bg-soft border border-amber-300 p-2 space-y-1.5">
-            <p className="text-[10px] font-bold text-main">
-              {isAr ? '📁 اختر القسم الجديد لنقل العنصر إليه:' : '📁 Move item to folder:'}
-            </p>
-            <div className="flex flex-wrap gap-1">
-              {allCats
-                .filter((c) => c.id !== item.categoryId)
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleMove(c)}
-                    className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main hover:border-amber-400"
-                  >
-                    {c.icon} {isAr ? c.nameAr : c.nameEn}
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {showReminderMenu && (
-          <div className="mt-2 rounded-xl bg-soft border border-purple-300 p-2 space-y-1.5">
-            <p className="text-[10px] font-bold text-main">
-              {isAr ? '⏰ متى تريد أن يذكّرك التطبيق؟' : '⏰ When should KeepTavo remind you?'}
-            </p>
-            <div className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => applyReminder(Date.now() + 60 * 60 * 1000)}
-                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
-              >
-                {isAr ? 'بعد ساعة' : 'In 1h'}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyReminder(Date.now() + 3 * 60 * 60 * 1000)}
-                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
-              >
-                {isAr ? 'بعد 3 ساعات' : 'In 3h'}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyReminder(Date.now() + 24 * 60 * 60 * 1000)}
-                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
-              >
-                {isAr ? 'غداً' : 'Tomorrow'}
-              </button>
-              {localReminder && (
-                <button
-                  type="button"
-                  onClick={() => applyReminder(undefined)}
-                  className="rounded-lg bg-red-50 border border-red-200 px-2 py-1 text-[10px] font-bold text-red-600"
-                >
-                  {isAr ? 'إلغاء' : 'Clear'}
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1 pt-0.5">
-              <input
-                type="datetime-local"
-                value={customDateTime}
-                onChange={(e) => setCustomDateTime(e.target.value)}
-                className="flex-1 rounded-lg bg-card border border-line px-2 py-1 text-[10px] text-main"
-                dir="ltr"
-              />
-              <button
-                type="button"
-                disabled={!customDateTime}
-                onClick={() => {
-                  const ts = new Date(customDateTime).getTime();
-                  if (!isNaN(ts) && ts > Date.now()) applyReminder(ts);
-                }}
-                className="btn-gold rounded-lg px-2.5 py-1 text-[10px] font-bold disabled:opacity-40"
-              >
-                {isAr ? 'ضبط' : 'Set'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {statusNote && (
-          <p className="mt-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
-            {statusNote}
-          </p>
-        )}
-      </div>
-    </div>
-  );
+  }
+  return undefined;
 }
 
-export default memo(ItemCard);
+const KEYWORD_MAP: { categoryId: string; words: string[] }[] = [
+  {
+    categoryId: 'cat-food',
+    words: ['restaurant', 'cafe', 'coffee', 'menu', 'food', 'dining', 'eat', 'مطعم', 'مقهى', 'قهوة', 'مطاعم', 'كافيه', 'وجبات', 'طعام', 'مقبلات', 'مشويات'],
+  },
+  {
+    categoryId: 'cat-materials',
+    words: ['cement', 'tiles', 'paint', 'plumber', 'electric', 'contractor', 'building', 'materials', 'maintenance', 'repair', 'tools', 'خرسانة', 'أسمنت', 'بلاط', 'دهان', 'سباكة', 'كهرباء', 'مقاول', 'بناء', 'مواد', 'صيانة', 'إصلاح', 'أدوات'],
+  },
+  {
+    categoryId: 'cat-services',
+    words: ['clinic', 'doctor', 'dentist', 'hospital', 'pharmacy', 'medical', 'health', 'salon', 'spa', 'خدمات', 'عيادة', 'طبيب', 'أسنان', 'مستشفى', 'صيدلية', 'طبية', 'صحة', 'صالون', 'مخبر'],
+  },
+  {
+    categoryId: 'cat-edu',
+    words: ['course', 'school', 'university', 'research', 'learn', 'study', 'tutorial', 'book', 'lecture', 'paper', 'دورة', 'مدرسة', 'جامعة', 'بحث', 'تعلم', 'دراسة', 'شرح', 'كتاب', 'محاضرة', 'ورقة'],
+  },
+];
+
+export function autoCategorize(text: string): string | null {
+  const t = text.toLowerCase();
+  let best: { id: string; score: number } | null = null;
+  for (const { categoryId, words } of KEYWORD_MAP) {
+    let score = 0;
+    for (const w of words) {
+      if (t.includes(w.toLowerCase())) score += w.length > 4 ? 2 : 1;
+    }
+    if (score > 0 && (!best || score > best.score)) best = { id: categoryId, score };
+  }
+  return best?.id || null;
+}
+
+export function detectPlatform(text: string): string {
+  const t = text.toLowerCase();
+  if (t.includes('tiktok.com')) return 'tiktok';
+  if (t.includes('instagram.com')) return 'instagram';
+  if (t.includes('facebook.com') || t.includes('fb.watch')) return 'facebook';
+  if (t.includes('youtube.com') || t.includes('youtu.be')) return 'youtube';
+  if (t.includes('snapchat.com')) return 'snapchat';
+  if (t.includes('twitter.com') || t.includes('x.com')) return 'x';
+  if (t.includes('wa.me') || t.includes('whatsapp.com')) return 'whatsapp';
+  return 'web';
+}
+
+export function googleSearchUrl(query: string): string {
+  const clean = cleanSubjectName(query) || query.trim();
+  return `https://google.com{encodeURIComponent(clean)}`;
+}
+
+export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
+  const base = 'https://google.com';
+  if (mapUrl) {
+    const clean = mapUrl.trim();
+    const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (coords) {
+      return `${base}${coords[1]},${coords[2]}`;
+    }
+    if (clean.includes('maps.app.goo.gl') || clean.includes('goo.gl/maps')) {
+      return clean;
+    }
+  }
+  const placeName = cleanSubjectName(fallbackQuery);
+  if (placeName) {
+    return `${base}${encodeURIComponent(placeName)}`;
+  }
+  return 'https://google.com';
+}
+
+export function whatsappUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return `https://wa.me{digits}`;
+}
+
+export function matchesQuery(haystack: string, query: string): boolean {
+  const h = haystack.toLowerCase();
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return terms.every((term) => h.includes(term));
+}
+
+export function platformIcon(platform: string): string {
+  switch (platform) {
+    case 'tiktok': return '🎵';
+    case 'instagram': return '📸';
+    case 'facebook': return '📘';
+    case 'youtube': return '▶️';
+    case 'snapchat': return '👻';
+    case 'x': return '✖️';
+    case 'whatsapp': return '💬';
+    default: return '🔗';
+  }
+}
+
+export function categoryDisplayName(cat: { nameEn: string; nameAr: string }, lang: Lang): string {
+  return lang === 'ar' ? cat.nameAr : cat.nameEn;
+}
+
+export function thumbnailForUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace('www.', '').toLowerCase();
+
+    if (host === 'youtube.com' || host === 'youtube.com' || host === 'youtu.be') {
+      const id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
+      if (id && /^[\w-]{6,20}$/.test(id)) return `https://ytimg.com{id}/mqdefault.jpg`;
+    }
+    if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+      return `https://tiktok.com{encodeURIComponent(url)}`;
+    }
+    if (host === 'youtube.com') return url;
+
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
