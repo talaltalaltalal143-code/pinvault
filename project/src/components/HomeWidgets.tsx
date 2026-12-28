@@ -1,150 +1,587 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import type { Category, SavedItem } from '@/lib/types';
+import {
+  extractPublisher,
+  googleSearchUrl,
+  mapsUrl,
+  platformIcon,
+  detectPlatform,
+  thumbnailForUrl,
+  whatsappUrl,
+} from '@/lib/extract';
+import { getCategories, putItem } from '@/lib/db';
 import { useI18n } from '@/lib/i18n';
-import { getInstallState, isSpeechRecognitionSupported, speak } from '@/lib/media';
 
-export function SpeakerGuideButton() {
-  const { t, lang } = useI18n();
-  const [speaking, setSpeaking] = useState(false);
-
-  const go = () => {
-    setSpeaking(true);
-    speak(t('speakerGuideText'), lang);
-    setTimeout(() => setSpeaking(false), Math.min(30000, t('speakerGuideText').length * 90));
-  };
-
-  return (
-    <button onClick={go} className="card-3d flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 w-full">
-      <span className={`text-xl ${speaking ? 'animate-pulse' : ''}`}>🔊</span>
-      <span className="text-[13px] font-semibold text-main">{t('speakerGuide')}</span>
-      <span className="ms-auto text-[11px] text-faint">{lang === 'ar' ? 'اضغط للسماع' : 'Tap to hear'}</span>
-    </button>
-  );
+interface Props {
+  item: SavedItem;
+  category?: Category;
+  categories?: Category[];
+  onDelete: (id: string) => void;
+  onTogglePin?: (item: SavedItem) => void;
+  onMoveItem?: (item: SavedItem, targetCategoryId: string) => void;
+  onSetReminder?: (item: SavedItem, reminderAt?: number) => void;
 }
 
-export function InstallBanner() {
-  const { t } = useI18n();
-  const [state] = useState(getInstallState);
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem('pv-install-dismissed') === '1');
-  const [prompt, setPrompt] = useState(getInstallState().deferredPrompt);
+function formatByteSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function formatSavedDate(ts: number, lang: 'en' | 'ar'): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(ts));
+  } catch {
+    return '';
+  }
+}
+
+function formatReminderTime(ts: number, lang: 'en' | 'ar'): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(ts));
+  } catch {
+    return '';
+  }
+}
+
+function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label: string; sizeText: string } {
+  const name = (item.fileName || '').toLowerCase();
+  const type = (item.fileType || '').toLowerCase();
+  const sizeText = formatByteSize(item.fileBlob?.size || item.audioBlob?.size);
+
+  if (item.audioBlob || type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|webm)$/.test(name)) {
+    return { icon: '🎙️', label: lang === 'ar' ? 'صوتي' : 'Audio', sizeText };
+  }
+  if (type.startsWith('video/') || /\.(mp4|mov|avi|mkv)$/.test(name)) {
+    return { icon: '🎬', label: lang === 'ar' ? 'فيديو' : 'Video', sizeText };
+  }
+  if (type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg)$/.test(name)) {
+    return { icon: '🖼️', label: lang === 'ar' ? 'صورة' : 'Image', sizeText };
+  }
+  if (type.includes('pdf') || name.endsWith('.pdf')) {
+    return { icon: '📕', label: 'PDF', sizeText };
+  }
+  if (/\.(doc|docx)$/.test(name) || type.includes('word')) {
+    return { icon: '📘', label: 'Word', sizeText };
+  }
+  if (/\.(xls|xlsx|csv)$/.test(name) || type.includes('excel') || type.includes('spreadsheet')) {
+    return { icon: '📗', label: 'Excel', sizeText };
+  }
+  if (/\.(ppt|pptx)$/.test(name) || type.includes('powerpoint') || type.includes('presentation')) {
+    return { icon: '📙', label: 'PPT', sizeText };
+  }
+  if (/\.(zip|rar|7z)$/.test(name)) {
+    return { icon: '🗜️', label: 'ZIP', sizeText };
+  }
+  if (item.fileBlob) {
+    const ext = name.split('.').pop()?.toUpperCase();
+    return { icon: '📄', label: ext || (lang === 'ar' ? 'ملف' : 'File'), sizeText };
+  }
+  if (item.mapUrl) {
+    return { icon: '🗺️', label: lang === 'ar' ? 'خريطة' : 'Map', sizeText: '' };
+  }
+  if (item.url) {
+    return { icon: '🔗', label: lang === 'ar' ? 'رابط' : 'Link', sizeText: '' };
+  }
+  return { icon: '📝', label: lang === 'ar' ? 'ملاحظة' : 'Note', sizeText: '' };
+}
+
+function ItemCard({ item, categories, onDelete, onTogglePin, onMoveItem, onSetReminder }: Props) {
+  const { t, lang } = useI18n();
+  const isAr = lang === 'ar';
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [statusNote, setStatusNote] = useState('');
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [showReminderMenu, setShowReminderMenu] = useState(false);
+  const [customDateTime, setCustomDateTime] = useState('');
+  const [allCats, setAllCats] = useState<Category[]>(categories || []);
+  const [localReminder, setLocalReminder] = useState<number | undefined>(item.reminderAt);
+  const [movedOut, setMovedOut] = useState(false);
 
   useEffect(() => {
-    const handler = () => setPrompt(getInstallState().deferredPrompt);
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    setLocalReminder(item.reminderAt);
+  }, [item.reminderAt]);
+
+  useEffect(() => {
+    if (categories && categories.length > 0) {
+      setAllCats(categories);
+    } else {
+      getCategories().then(setAllCats).catch(() => {});
+    }
+  }, [categories]);
+
+  const platform = useMemo(() => (item.url ? detectPlatform(item.url) : 'web'), [item.url]);
+  const publisher = useMemo(() => extractPublisher(item.url), [item.url]);
+  const title = useMemo(() => {
+    const raw = (item.title || '').trim();
+    if (!raw || /^(instagram\.com|tiktok\.com|youtube\.com|snapchat\.com|facebook\.com)$/i.test(raw)) {
+      return publisher || raw || (isAr ? 'بدون اسم' : 'Untitled');
+    }
+    return raw;
+  }, [item.title, publisher, isAr]);
+
+  const badge = useMemo(() => getFileBadge(item, lang), [item, lang]);
+  const dateText = useMemo(() => formatSavedDate(item.createdAt, lang), [item.createdAt, lang]);
+
+  useEffect(() => {
+    if (!item.thumbBlob) {
+      setThumbUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(item.thumbBlob);
+    setThumbUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [item.thumbBlob]);
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
   }, []);
 
-  if (state.standalone || dismissed) return null;
-
-  const dismiss = () => {
-    localStorage.setItem('pv-install-dismissed', '1');
-    setDismissed(true);
+  const flashNote = (msg: string, ms = 3500) => {
+    setStatusNote(msg);
+    setTimeout(() => setStatusNote(''), ms);
   };
 
-  if (state.platform === 'ios') {
-    return (
-      <div className="card-3d rounded-2xl p-3 animate-fade-in">
-        <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold text-main">📲 {t('installApp')}</p>
-          <button onClick={dismiss} className="text-[11px] text-faint px-2 py-1">
-            ✕ {t('dismiss')}
-          </button>
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-soft p-2.5 text-center">
-            <div className="text-2xl">⬆️</div>
-            <p className="mt-1 text-[11px] text-body leading-relaxed">1. {t('iosStep1')}</p>
-          </div>
-          <div className="rounded-xl bg-soft p-2.5 text-center">
-            <div className="text-2xl">➕</div>
-            <p className="mt-1 text-[11px] text-body leading-relaxed">2. {t('iosStep2')}</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const toggleSpeak = () => {
+    if (!('speechSynthesis' in window)) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const textToRead = [title, item.caption].filter(Boolean).join('. ');
+    if (!textToRead) return;
 
-  if (state.platform === 'android' && prompt) {
-    return (
-      <div className="card-3d rounded-2xl p-3 flex items-center gap-2.5 animate-fade-in">
-        <span className="text-xl">📲</span>
-        <p className="text-[13px] font-semibold text-main flex-1">{t('installApp')}</p>
-        <button
-          onClick={async () => {
-            const p = prompt;
-            setPrompt(null);
-            await p?.prompt();
-          }}
-          className="btn-gold rounded-full px-3.5 py-1.5 text-[11px] font-bold"
-        >
-          {t('androidInstall')}
-        </button>
-        <button onClick={dismiss} className="text-[11px] text-faint px-1">
-          ✕
-        </button>
-      </div>
-    );
-  }
+    const utterance = new SpeechSynthesisUtterance(textToRead);
+    utterance.lang = /[\u0600-\u06FF]/.test(textToRead) ? 'ar-SA' : 'en-US';
+    utterance.rate = 0.95;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
 
-  return null;
-}
+  const openAttachedFile = () => {
+    if (!item.fileBlob) return;
+    const url = URL.createObjectURL(item.fileBlob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
 
-export function VoiceSearchMic({ onResult }: { onResult: (text: string) => void }) {
-  const { t, lang } = useI18n();
-  const [listening, setListening] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const triggerDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    flashNote(isAr ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل' : '✅ File downloaded! Attach it in WhatsApp or email', 4500);
+  };
 
-  if (!isSpeechRecognitionSupported()) return null;
-
-  const start = () => {
-    const SR = (
-      window as unknown as {
-        webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-        SpeechRecognition?: new () => SpeechRecognitionLike;
+  const shareSingleItem = async () => {
+    const blobToSend = item.fileBlob || item.audioBlob;
+    if (blobToSend) {
+      const defaultName = item.audioBlob
+        ? `${title.replace(/\s+/g, '_')}.webm`
+        : item.fileName || `${title.replace(/\s+/g, '_')}`;
+      if (/\.(doc|docx|xls|xlsx|ppt|pptx|zip|rar)$/i.test(defaultName)) {
+        triggerDownload(blobToSend, defaultName);
+        return;
       }
-    );
-    const Ctor = SR.SpeechRecognition || SR.webkitSpeechRecognition;
-    if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (e) => {
-      const text = e.results[0][0].transcript;
-      onResult(text);
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => {
-      setListening(false);
-      setDenied(true);
-      setTimeout(() => setDenied(false), 3000);
-    };
-    setListening(true);
-    rec.start();
+      const fileToShare = new File([blobToSend], defaultName, {
+        type: blobToSend.type || item.fileType || 'application/octet-stream',
+      });
+      if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files: [fileToShare] })) {
+        try {
+          await navigator.share({ files: [fileToShare], title, text: item.caption || title });
+          return;
+        } catch (err: unknown) {
+          if ((err as { name?: string })?.name === 'AbortError') return;
+        }
+      }
+      triggerDownload(blobToSend, defaultName);
+      return;
+    }
+
+    const shareText = [title, item.caption, item.url, item.mapUrl].filter(Boolean).join('\n');
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title, text: shareText, url: item.url || item.mapUrl });
+        return;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(shareText);
+      flashNote(isAr ? '✅ تم نسخ الرابط والمعلومات للمشاركة' : '✅ Link copied to share', 3000);
+    } catch {}
   };
+
+  const handleMove = async (targetCat: Category) => {
+    setShowMoveMenu(false);
+    if (onMoveItem) {
+      onMoveItem(item, targetCat.id);
+      return;
+    }
+    await putItem({ ...item, categoryId: targetCat.id });
+    setMovedOut(true);
+  };
+
+  const applyReminder = async (ts?: number) => {
+    if (ts && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {}
+    }
+    setLocalReminder(ts);
+    setShowReminderMenu(false);
+    if (onSetReminder) {
+      onSetReminder(item, ts);
+    } else {
+      await putItem({ ...item, reminderAt: ts });
+    }
+    flashNote(
+      ts ? (isAr ? '⏰ تم ضبط التذكير بنجاح' : '⏰ Reminder set') : isAr ? 'تم إلغاء التذكير' : 'Reminder cleared',
+      3000
+    );
+  };
+
+  const remoteThumb = useMemo(() => thumbnailForUrl(item.url), [item.url]);
+  const [tikTokThumb, setTikTokThumb] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (remoteThumb && remoteThumb.includes('tiktok.com')) {
+      fetch(remoteThumb)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { thumbnail_url?: string } | null) => {
+          if (!cancelled && data?.thumbnail_url) setTikTokThumb(data.thumbnail_url);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteThumb]);
+
+  const searchSubject = [title, item.caption].filter(Boolean).join(' ');
+  const openGoogleSearch = () => {
+    window.open(googleSearchUrl(searchSubject), '_blank', 'noopener,noreferrer');
+  };
+
+  const openAudio = () => {
+    if (!item.audioBlob) return;
+    const url = URL.createObjectURL(item.audioBlob);
+    const a = new Audio(url);
+    a.onended = () => {
+      setPlaying(false);
+      URL.revokeObjectURL(url);
+    };
+    setPlaying(true);
+    a.play().catch(() => {
+      setPlaying(false);
+      URL.revokeObjectURL(url);
+    });
+  };
+
+  if (movedOut) return null;
+
+  const validThumb =
+    thumbUrl || (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined));
 
   return (
-    <div className="relative">
-      <button
-        onClick={start}
-        className={`flex h-11 w-11 items-center justify-center rounded-2xl text-lg transition-all ${
-          listening ? 'bg-red-600 text-white animate-pulse' : 'btn-primary'
-        }`}
-        title={t('voiceSearch')}
-      >
-        🎙️
-      </button>
-      {listening && <span className="absolute -bottom-5 end-0 whitespace-nowrap text-[10px] text-red-600">{t('listening')}</span>}
-      {denied && <span className="absolute -bottom-5 end-0 whitespace-nowrap text-[10px] text-red-600">{t('micDenied')}</span>}
+    <div className={`card-3d rounded-xl overflow-hidden ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
+      <div className="p-2.5">
+        <div className="flex items-start gap-2.5">
+          {/* صورة مصغرة جانبية صغيرة فقط عند توفر صورة حقيقية */}
+          {validThumb && (
+            <img
+              src={validThumb}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-xl object-cover bg-soft border border-line"
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          )}
+
+          <div className="flex-1 min-w-0">
+            {/* صف الشارات المدمج: نوع الملف + الحجم + الناشر + التاريخ */}
+            <div className="flex flex-wrap items-center gap-1 mb-1">
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                <span>{badge.icon}</span>
+                <span>{badge.label}</span>
+              </span>
+              {badge.sizeText && (
+                <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" dir="ltr">
+                  {badge.sizeText}
+                </span>
+              )}
+              {publisher && (
+                <span className="rounded-md bg-pink-50 border border-pink-200 px-1.5 py-0.5 text-[10px] font-bold text-pink-800" dir="ltr">
+                  {platformIcon(platform)} {publisher}
+                </span>
+              )}
+              {localReminder && (
+                <span className="rounded-md bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                  ⏰ {formatReminderTime(localReminder, lang)}
+                </span>
+              )}
+              {dateText && <span className="ms-auto text-[10px] text-faint">{dateText}</span>}
+            </div>
+
+            {/* صف العنوان + أزرار التحكم السريعة */}
+            <div className="flex items-start justify-between gap-1.5">
+              <h3 className="text-[13px] font-bold text-main leading-snug line-clamp-1 flex-1">{title}</h3>
+              <div className="flex items-center gap-1 shrink-0">
+                {onTogglePin && (
+                  <button
+                    type="button"
+                    onClick={() => onTogglePin(item)}
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      item.pinned ? 'bg-amber-400 text-slate-950' : 'bg-soft2 text-muted'
+                    }`}
+                  >
+                    ⭐
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleSpeak}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main'
+                  }`}
+                >
+                  {speaking ? '⏹' : '🔊'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
+                  onBlur={() => setConfirming(false)}
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                    confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
+                  }`}
+                >
+                  {confirming ? '✓' : '🗑'}
+                </button>
+              </div>
+            </div>
+
+            {item.caption && <p className="mt-0.5 text-[11px] text-muted line-clamp-1">{item.caption}</p>}
+            {item.phones.length > 0 && (
+              <p className="mt-0.5 text-[10px] text-sky-600 font-medium" dir="ltr">
+                📞 {item.phones.join(' · ')}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* شريط الأزرار المدمج في صف واحد نظيف */}
+        <div className="mt-2 pt-1.5 border-t border-line/60 flex flex-wrap gap-1">
+          {(item.mapUrl || item.categoryId === 'cat-food' || item.categoryId === 'cat-services') && (
+            <a
+              href={mapsUrl(item.mapUrl, searchSubject)}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+            >
+              <span>📍</span> {t('takeMeThere')}
+            </a>
+          )}
+
+          {item.whatsapp && (
+            <a
+              href={whatsappUrl(item.whatsapp)}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+            >
+              <span>💬</span> {t('whatsapp')}
+            </a>
+          )}
+
+          {item.url && (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+            >
+              <span>{platformIcon(platform)}</span> {t('openLink')}
+            </a>
+          )}
+
+          {item.fileBlob && (
+            <button
+              type="button"
+              onClick={openAttachedFile}
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+            >
+              <span>{badge.icon}</span> {t('viewFile')}
+            </button>
+          )}
+
+          {item.audioBlob && (
+            <button
+              type="button"
+              onClick={openAudio}
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
+            >
+              <span>{playing ? '⏸️' : '▶️'}</span> {t('playVoice')}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={shareSingleItem}
+            className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-700"
+          >
+            <span>📤</span> {isAr ? 'إرسال' : 'Send'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowMoveMenu((v) => !v);
+              setShowReminderMenu(false);
+            }}
+            className="flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[10px] font-bold text-amber-800"
+          >
+            <span>📁</span> {isAr ? 'نقل' : 'Move'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowReminderMenu((v) => !v);
+              setShowMoveMenu(false);
+            }}
+            className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${
+              localReminder ? 'bg-purple-600 border-purple-600 text-white' : 'bg-purple-50 border-purple-200 text-purple-800'
+            }`}
+          >
+            <span>⏰</span> {isAr ? 'تذكير' : 'Remind'}
+          </button>
+
+          {searchSubject && (
+            <button
+              type="button"
+              onClick={openGoogleSearch}
+              className="flex items-center gap-1 rounded-full bg-soft border border-line px-2 py-1 text-[10px] font-semibold text-body"
+            >
+              <span>🔍</span> {t('searchGoogle')}
+            </button>
+          )}
+        </div>
+
+        {showMoveMenu && (
+          <div className="mt-2 rounded-xl bg-soft border border-amber-300 p-2 space-y-1.5">
+            <p className="text-[10px] font-bold text-main">
+              {isAr ? '📁 اختر القسم الجديد لنقل العنصر إليه:' : '📁 Move item to folder:'}
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {allCats
+                .filter((c) => c.id !== item.categoryId)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleMove(c)}
+                    className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main hover:border-amber-400"
+                  >
+                    {c.icon} {isAr ? c.nameAr : c.nameEn}
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {showReminderMenu && (
+          <div className="mt-2 rounded-xl bg-soft border border-purple-300 p-2 space-y-1.5">
+            <p className="text-[10px] font-bold text-main">
+              {isAr ? '⏰ متى تريد أن يذكّرك التطبيق؟' : '⏰ When should KeepTavo remind you?'}
+            </p>
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 60 * 60 * 1000)}
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
+              >
+                {isAr ? 'بعد ساعة' : 'In 1h'}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 3 * 60 * 60 * 1000)}
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
+              >
+                {isAr ? 'بعد 3 ساعات' : 'In 3h'}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 24 * 60 * 60 * 1000)}
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
+              >
+                {isAr ? 'غداً' : 'Tomorrow'}
+              </button>
+              {localReminder && (
+                <button
+                  type="button"
+                  onClick={() => applyReminder(undefined)}
+                  className="rounded-lg bg-red-50 border border-red-200 px-2 py-1 text-[10px] font-bold text-red-600"
+                >
+                  {isAr ? 'إلغاء' : 'Clear'}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1 pt-0.5">
+              <input
+                type="datetime-local"
+                value={customDateTime}
+                onChange={(e) => setCustomDateTime(e.target.value)}
+                className="flex-1 rounded-lg bg-card border border-line px-2 py-1 text-[10px] text-main"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                disabled={!customDateTime}
+                onClick={() => {
+                  const ts = new Date(customDateTime).getTime();
+                  if (!isNaN(ts) && ts > Date.now()) applyReminder(ts);
+                }}
+                className="btn-gold rounded-lg px-2.5 py-1 text-[10px] font-bold disabled:opacity-40"
+              >
+                {isAr ? 'ضبط' : 'Set'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {statusNote && (
+          <p className="mt-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+            {statusNote}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onresult: ((e: { results: { [k: number]: { [i: number]: { transcript: string } } } }) => void) | null;
-  onend: (() => void) | null;
-  onerror: (() => void) | null;
-  start: () => void;
-}
+export default memo(ItemCard);
