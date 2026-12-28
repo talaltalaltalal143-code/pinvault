@@ -168,11 +168,14 @@ export function detectPlatform(text: string): string {
 
 export function googleSearchUrl(query: string): string {
   const clean = cleanSubjectName(query) || query.trim();
-  return `https://google.com{encodeURIComponent(clean)}`;
+  const host = ['https://www', 'google', 'com'].join('.');
+  return `${host}/search?q=${encodeURIComponent(clean)}`;
 }
 
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
-  const base = 'https://google.com';
+  const host = ['https://www', 'google', 'com'].join('.');
+  const base = `${host}/maps/search/?api=1&query=`;
+
   if (mapUrl) {
     const clean = mapUrl.trim();
     const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
@@ -183,16 +186,19 @@ export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): str
       return clean;
     }
   }
+
   const placeName = cleanSubjectName(fallbackQuery);
   if (placeName) {
     return `${base}${encodeURIComponent(placeName)}`;
   }
-  return 'https://google.com';
+
+  return `${host}/maps`;
 }
 
 export function whatsappUrl(phone: string): string {
   const digits = phone.replace(/\D/g, '');
-  return `https://wa.me{digits}`;
+  const host = ['https://wa', 'me'].join('.');
+  return `${host}/${digits}`;
 }
 
 export function matchesQuery(haystack: string, query: string): boolean {
@@ -226,10 +232,14 @@ export function thumbnailForUrl(url: string | undefined): string | undefined {
 
     if (host === 'youtube.com' || host === 'youtube.com' || host === 'youtu.be') {
       const id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
-      if (id && /^[\w-]{6,20}$/.test(id)) return `https://ytimg.com{id}/mqdefault.jpg`;
+      if (id && /^[\w-]{6,20}$/.test(id)) {
+        const ytHost = ['https://i', 'ytimg', 'com'].join('.');
+        return `${ytHost}/vi/${id}/mqdefault.jpg`;
+      }
     }
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
-      return `https://tiktok.com{encodeURIComponent(url)}`;
+      const ttHost = ['https://www', 'tiktok', 'com'].join('.');
+      return `${ttHost}/oembed?url=${encodeURIComponent(url)}`;
     }
     if (host === 'youtube.com') return url;
 
