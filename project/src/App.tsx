@@ -28,6 +28,7 @@ import CategoryGrid, { NewCategoryModal } from '@/components/CategoryGrid';
 import ItemCard from '@/components/ItemCard';
 import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
 import SettingsScreen from '@/components/SettingsScreen';
+import AppOverlays from '@/components/AppOverlays';
 import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
 
 type Screen = 'home' | 'category' | 'settings';
@@ -139,7 +140,6 @@ export default function App() {
     setTimeout(() => setToast(''), duration);
   }, []);
 
-  // فحص التذكيرات المستحقة كل 20 ثانية
   useEffect(() => {
     if (boot !== 'ready') return;
     const timer = setInterval(() => {
@@ -154,9 +154,7 @@ export default function App() {
             if ('Notification' in window && Notification.permission === 'granted') {
               try {
                 new Notification('KeepTavo ⏰', { body: label, icon: '/icon.png.jpeg' });
-              } catch {
-                // ignore
-              }
+              } catch {}
             }
             const cleared = { ...it };
             delete cleared.reminderAt;
@@ -194,13 +192,15 @@ export default function App() {
 
   const handleSave = (draft: ItemDraft) => {
     const parsed = extract(draft.text);
+    const urlRegex = new RegExp('https?://\\S+', 'g');
+    const cleanCaption = draft.text.replace(urlRegex, '').trim() || undefined;
     const item: SavedItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       categoryId: draft.categoryId,
       type: draft.type,
       title: draft.title || parsed.titleGuess || draft.text.slice(0, 60),
       url: parsed.url,
-      caption: draft.text.replace(/https?:\(\/\/\S+/\)g, '').trim() || undefined,
+      caption: cleanCaption,
       phones: parsed.phones,
       whatsapp: parsed.whatsapp,
       mapUrl: parsed.mapUrl,
@@ -228,11 +228,8 @@ export default function App() {
     putItem(item).catch((e: unknown) => {
       const err = e as { name?: string };
       setItems((prev) => prev.filter((i) => i.id !== item.id));
-      if (err?.name === 'QuotaExceededError') {
-        setQuotaError(true);
-      } else {
-        showNotice('⚠️ ' + tr(lang, 'saveFailed'), 3000);
-      }
+      if (err?.name === 'QuotaExceededError') setQuotaError(true);
+      else showNotice('⚠️ ' + tr(lang, 'saveFailed'), 3000);
     });
   };
 
@@ -298,7 +295,6 @@ export default function App() {
     if (packing) return;
     setPacking(true);
     showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته...' : '⏳ Preparing folder & media...', 2000);
-
     try {
       const catItems = items.filter((i) => i.categoryId === cat.id);
       const packedItems = await Promise.all(
@@ -318,30 +314,20 @@ export default function App() {
           createdAt: i.createdAt,
         }))
       );
-
       const pack = {
         app: 'keeptavo-pack',
         version: 2,
         category: { nameEn: cat.nameEn, nameAr: cat.nameAr, icon: cat.icon, color: cat.color },
         items: packedItems,
       };
-
       const payload = JSON.stringify(pack);
       const displayName = lang === 'ar' ? cat.nameAr : cat.nameEn;
-      const safeName = displayName.replace(/\s+/g, '-');
-      const fileName = `${safeName}.keeptavo.txt`;
+      const fileName = `${displayName.replace(/\s+/g, '-')}.keeptavo.txt`;
       const blob = new Blob([payload], { type: 'text/plain;charset=utf-8' });
       const shareFile = new File([blob], fileName, { type: 'text/plain' });
       const downloadUrl = URL.createObjectURL(blob);
-
       setToast('');
-      setReadyPack({
-        catName: displayName,
-        fileName,
-        count: catItems.length,
-        shareFile,
-        downloadUrl,
-      });
+      setReadyPack({ catName: displayName, fileName, count: catItems.length, shareFile, downloadUrl });
     } catch {
       showNotice(lang === 'ar' ? '⚠️ تعذر تجهيز الملف' : '⚠️ Could not prepare file', 3000);
     } finally {
@@ -358,7 +344,6 @@ export default function App() {
 
   const handleSystemShare = async () => {
     if (!readyPack) return;
-
     const shareTitle = `KeepTavo — ${readyPack.catName}`;
     const shareText =
       lang === 'ar'
@@ -372,7 +357,6 @@ export default function App() {
       } catch (err: unknown) {
         if ((err as { name?: string })?.name === 'AbortError') return;
       }
-
       try {
         const a = document.createElement('a');
         a.href = readyPack.downloadUrl;
@@ -405,20 +389,13 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-
     try {
       showNotice(lang === 'ar' ? '⏳ جارٍ استلام القسم والملفات...' : '⏳ Receiving folder & media...', 4000);
-      const text = await file.text();
-      const pack = JSON.parse(text);
-
+      const pack = JSON.parse(await file.text());
       if ((pack.app !== 'keeptavo-pack' && pack.app !== 'pinvault-pack') || !pack.category || !Array.isArray(pack.items)) {
-        showNotice(
-          lang === 'ar' ? '⚠️ هذا الملف ليس قسماً صالحاً من KeepTavo' : '⚠️ Invalid KeepTavo folder file',
-          3500
-        );
+        showNotice(lang === 'ar' ? '⚠️ هذا الملف ليس قسماً صالحاً من KeepTavo' : '⚠️ Invalid KeepTavo folder file', 3500);
         return;
       }
-
       const newCatId = `cat-shared-${Date.now()}`;
       const newCat: Category = {
         id: newCatId,
@@ -429,14 +406,11 @@ export default function App() {
         custom: true,
         order: 100 + (Date.now() % 1000),
       };
-
       await addCustomCategory(newCat);
-
       for (const raw of pack.items) {
         const fileBlob = raw.fileData ? await base64ToBlob(raw.fileData) : undefined;
         const audioBlob = raw.audioData ? await base64ToBlob(raw.audioData) : undefined;
-
-        const restoredItem: SavedItem = {
+        await putItem({
           id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           categoryId: newCatId,
           type: raw.type || (audioBlob ? 'voice' : fileBlob ? 'file' : 'link'),
@@ -454,10 +428,8 @@ export default function App() {
           audioBlob,
           pinned: false,
           createdAt: raw.createdAt || Date.now(),
-        };
-        await putItem(restoredItem);
+        });
       }
-
       await reloadItems();
       showNotice(
         lang === 'ar'
@@ -466,10 +438,7 @@ export default function App() {
         4000
       );
     } catch {
-      showNotice(
-        lang === 'ar' ? '⚠️ تعذر قراءة الملف، تأكد أنه ملف قسم KeepTavo' : '⚠️ Failed to read folder file',
-        3500
-      );
+      showNotice(lang === 'ar' ? '⚠️ تعذر قراءة الملف' : '⚠️ Failed to read folder file', 3500);
     }
   };
 
@@ -483,14 +452,10 @@ export default function App() {
   };
 
   useEffect(() => {
-    const saved = localStorage.getItem('pv-theme');
-    if (saved === 'dark') {
-      document.documentElement.classList.add('dark');
-    }
+    if (localStorage.getItem('pv-theme') === 'dark') document.documentElement.classList.add('dark');
   }, []);
 
   const pinnedItems = useMemo(() => items.filter((i) => i.pinned), [items]);
-
   const filtered = useMemo(() => {
     if (!query.trim()) return items;
     const q = query.toLowerCase();
@@ -510,7 +475,6 @@ export default function App() {
   }, [items]);
 
   const openCat = categories.find((c) => c.id === openCategoryId);
-
   const openCategory = (id: string) => {
     sessionStorage.setItem('kt-open-cat', id);
     setOpenCategoryId(id);
@@ -562,10 +526,7 @@ export default function App() {
           <p className="mt-1.5 text-xs text-muted">
             {lang === 'ar' ? 'يمكنك إغلاق هذه الصفحة الآن بأمان.' : 'You can safely close this window now.'}
           </p>
-          <button
-            onClick={() => setExited(false)}
-            className="btn-gold mt-6 rounded-2xl px-6 py-3 text-sm font-bold shadow-md"
-          >
+          <button onClick={() => setExited(false)} className="btn-gold mt-6 rounded-2xl px-6 py-3 text-sm font-bold shadow-md">
             {lang === 'ar' ? 'العودة إلى التطبيق' : 'Back to App'}
           </button>
         </div>
@@ -666,10 +627,7 @@ export default function App() {
                     />
                     <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-faint text-sm">🔍</span>
                     {query && (
-                      <button
-                        onClick={() => setQuery('')}
-                        className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1"
-                      >
+                      <button onClick={() => setQuery('')} className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1">
                         ✕
                       </button>
                     )}
@@ -806,58 +764,6 @@ export default function App() {
           </>
         )}
 
-        {readyPack && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
-            <div className="w-full max-w-sm rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-3xl">📦</div>
-              <h3 className="mt-3 text-base font-bold text-main">
-                {lang === 'ar' ? `قسم "${readyPack.catName}" جاهز` : `"${readyPack.catName}" is Ready`}
-              </h3>
-              <p className="mt-1 text-xs text-muted">
-                {lang === 'ar'
-                  ? `يحتوي على (${readyPack.count}) عنصر شامل الروابط والصور والملفات`
-                  : `Contains (${readyPack.count}) items including links & media`}
-              </p>
-
-              <div className="mt-5 space-y-2.5">
-                <button
-                  onClick={handleSystemShare}
-                  className="btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold shadow-md"
-                >
-                  <span>📤</span>
-                  <span>
-                    {lang === 'ar'
-                      ? 'مشاركة عبر تطبيقات الجهاز وبرامج التواصل'
-                      : 'Share via Any App / Messaging'}
-                  </span>
-                </button>
-
-                <a
-                  href={readyPack.downloadUrl}
-                  download={readyPack.fileName}
-                  className="btn-gold flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
-                >
-                  <span>💾</span>
-                  <span>{lang === 'ar' ? 'حفظ الملف على جهازي فقط' : 'Save File to Device Only'}</span>
-                </a>
-
-                <p className="text-[11px] text-faint leading-relaxed pt-1">
-                  {lang === 'ar'
-                    ? '💡 لفتح الملف عند المستلم: يفتح KeepTavo ويضغط مربع (📥 استلام قسم)'
-                    : '💡 Receiver opens KeepTavo and taps (📥 Receive Folder)'}
-                </p>
-
-                <button
-                  onClick={closeReadyPack}
-                  className="w-full rounded-2xl bg-soft2 border border-line py-2.5 text-xs font-bold text-body"
-                >
-                  {lang === 'ar' ? 'إغلاق' : 'Close'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {showAdd && (
           <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
             <AddItemModal
@@ -875,4 +781,26 @@ export default function App() {
 
         {showNewCat && (
           <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
-            <NewCategory
+            <NewCategoryModal
+              onClose={() => setShowNewCat(false)}
+              onCreate={async (cat) => {
+                await addCustomCategory(cat);
+                await reloadItems();
+                setShowNewCat(false);
+              }}
+            />
+          </div>
+        )}
+
+        <AppOverlays
+          readyPack={readyPack}
+          onSystemShare={handleSystemShare}
+          onCloseReadyPack={closeReadyPack}
+          toast={toast}
+          quotaError={quotaError}
+          onCloseQuota={() => setQuotaError(false)}
+        />
+      </div>
+    </I18nContext.Provider>
+  );
+}
