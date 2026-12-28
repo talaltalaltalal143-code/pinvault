@@ -28,6 +28,7 @@ export interface SavedItem {
   fileType?: string;
   audioBlob?: Blob;
   pinned?: boolean;
+  reminderAt?: number;
   createdAt: number;
 }
 
