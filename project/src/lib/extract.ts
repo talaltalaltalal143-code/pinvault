@@ -17,6 +17,61 @@ function normalizePhone(raw: string): string {
   return raw.replace(/[\s\-().]/g, '');
 }
 
+export function extractPublisher(url?: string): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace('www.', '').toLowerCase();
+    const parts = u.pathname.split('/').filter(Boolean);
+
+    // TikTok: /@username/video/...
+    if (host.includes('tiktok.com')) {
+      const at = parts.find((p) => p.startsWith('@'));
+      if (at) return at;
+    }
+
+    // Instagram: /username/ or /p/code/ or /reel/code/
+    if (host.includes('instagram.com') && parts.length > 0) {
+      const first = parts[0].toLowerCase();
+      if (!['p', 'reel', 'reels', 'stories', 'explore', 'tv', 'share'].includes(first)) {
+        return `@${parts[0]}`;
+      }
+    }
+
+    // YouTube: /@channel
+    if (host.includes('youtube.com') && parts.length > 0 && parts[0].startsWith('@')) {
+      return parts[0];
+    }
+
+    // Snapchat: /add/username or /@username
+    if (host.includes('snapchat.com') && parts.length > 0) {
+      if (parts[0] === 'add' && parts[1]) return `@${parts[1]}`;
+      if (parts[0].startsWith('@')) return parts[0];
+    }
+
+    // X / Twitter: /username/status/...
+    if ((host === 'x.com' || host === 'twitter.com') && parts.length > 0) {
+      const first = parts[0].toLowerCase();
+      if (!['i', 'home', 'explore', 'search', 'hashtag'].includes(first)) {
+        return `@${parts[0]}`;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function cleanSubjectName(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post)\b/gi, '')
+    .replace(/[@#|_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function extract(text: string): ExtractResult {
   const res: ExtractResult = { phones: [] };
   if (!text) return res;
@@ -56,7 +111,11 @@ function guessTitle(text: string, url?: string): string | undefined {
     .replace(PHONE_RE, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (cleaned.length >= 3) return cleaned.slice(0, 80);
+  if (cleaned.length >= 2) return cleaned.slice(0, 80);
+
+  const publisher = extractPublisher(url);
+  if (publisher) return publisher;
+
   if (url) {
     try {
       const u = new URL(url);
@@ -68,7 +127,6 @@ function guessTitle(text: string, url?: string): string | undefined {
   return undefined;
 }
 
-// Local keyword auto-categorization (Arabic + English).
 const KEYWORD_MAP: { categoryId: string; words: string[] }[] = [
   {
     categoryId: 'cat-food',
@@ -114,30 +172,34 @@ export function detectPlatform(text: string): string {
 }
 
 export function googleSearchUrl(query: string): string {
-  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+  const clean = cleanSubjectName(query) || query.trim();
+  return `https://www.google.com/search?q=${encodeURIComponent(clean)}`;
 }
 
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
-  const base = 'https://' + 'google.com'+ '/maps/search/?api=1&query='
+  const base = 'https://google.com';
   if (mapUrl) {
     const clean = mapUrl.trim();
     const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
     if (coords) {
-      return base + coords[1] + ',' + coords[2];
+      return `${base}${coords[1]},${coords[2]}`;
     }
-    return clean;
+    if (clean.includes('maps.app.goo.gl') || clean.includes('goo.gl/maps')) {
+      return clean;
+    }
   }
-  if (fallbackQuery && fallbackQuery.trim()) {
-    return base + encodeURIComponent(fallbackQuery.trim());
+  const placeName = cleanSubjectName(fallbackQuery);
+  if (placeName) {
+    return `${base}${encodeURIComponent(placeName)}`;
   }
-  return 'https://' + 'google.com'+ '/maps'
+  return 'https://google.com';
 }
 
 export function whatsappUrl(phone: string): string {
   const digits = phone.replace(/\D/g, '');
-  return 'https://' + 'wa.me/' + digits;
+  return `https://wa.me{digits}`;
 }
-// Simple bilingual matcher used by voice search + text search scoring.
+
 export function matchesQuery(haystack: string, query: string): boolean {
   const h = haystack.toLowerCase();
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -161,27 +223,23 @@ export function categoryDisplayName(cat: { nameEn: string; nameAr: string }, lan
   return lang === 'ar' ? cat.nameAr : cat.nameEn;
 }
 
-// Free thumbnail extraction — no API keys, works offline via cached URL.
-// YouTube/TikTok have deterministic public preview endpoints; other sites use
-// Google's page-screenshot service as a generic fallback.
 export function thumbnailForUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
     const u = new URL(url);
-    const host = u.hostname.replace('www.', '');
+    const host = u.hostname.replace('www.', '').toLowerCase();
 
     if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
       const id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
       if (id && /^[\w-]{6,20}$/.test(id)) return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
     }
     if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
-      // TikTok oEmbed API returns a JSON thumbnail (no key required).
       return `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
     }
     if (host === 'img.youtube.com') return url;
 
-    // Generic fallback: page screenshot via Google's free s2 service.
-    return `https://www.google.com/s2/favicons?domain=${host}&sz=128`;
+    // عدم عرض شعارات منصات التواصل العامة كصورة للموضوع
+    return undefined;
   } catch {
     return undefined;
   }
