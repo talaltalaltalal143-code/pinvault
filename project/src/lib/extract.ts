@@ -8,10 +8,13 @@ export interface ExtractResult {
   titleGuess?: string;
 }
 
-const URL_RE = /(https?:\/\/[^\s<>"']+)/i;
-const PHONE_RE = /(\+?\d[\d\s\-().]{7,}\d)/g;
-const MAPS_RE = /(https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps[^\s<>"']*|maps\.google\.[a-z.]+[^\s<>"']*|maps\.app\.goo\.gl\/[^\s<>"']*|goo\.gl\/maps\/[^\s<>"']*))/i;
-const WA_RE = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)(\+?\d{6,20})/i;
+const URL_RE = new RegExp('(https?://[^\\s<>"\']+)', 'i');
+const PHONE_RE = new RegExp('(\\+?\\d[\\d\\s\\-().]{7,}\\d)', 'g');
+const MAPS_RE = new RegExp(
+  '(https?://(?:www\\.)?(?:google\\.[a-z.]+/maps[^\\s<>"\']*|maps\\.google\\.[a-z.]+[^\\s<>"\']*|maps\\.app\\.goo\\.gl/[^\\s<>"\']*|goo\\.gl/maps/[^\\s<>"\']*))',
+  'i'
+);
+const WA_RE = new RegExp('(?:wa\\.me/|api\\.whatsapp\\.com/send\\?phone=)(\\+?\\d{6,20})', 'i');
 
 function normalizePhone(raw: string): string {
   return raw.replace(/[\s\-().]/g, '');
@@ -60,7 +63,7 @@ export function extractPublisher(url?: string): string | undefined {
 function cleanSubjectName(raw?: string): string {
   if (!raw) return '';
   return raw
-    .replace(/https?:\/\/\S+/gi, '')
+    .replace(new RegExp('https?://\\S+', 'gi'), '')
     .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post)\b/gi, '')
     .replace(/[@#|_]+/g, ' ')
     .replace(/\s+/g, ' ')
