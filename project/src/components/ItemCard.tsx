@@ -14,8 +14,11 @@ import { useI18n } from '@/lib/i18n';
 interface Props {
   item: SavedItem;
   category?: Category;
+  categories?: Category[];
   onDelete: (id: string) => void;
   onTogglePin?: (item: SavedItem) => void;
+  onMoveItem?: (item: SavedItem, targetCategoryId: string) => void;
+  onSetReminder?: (item: SavedItem, reminderAt?: number) => void;
 }
 
 function formatByteSize(bytes?: number): string {
@@ -30,6 +33,19 @@ function formatSavedDate(ts: number, lang: 'en' | 'ar'): string {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+    }).format(new Date(ts));
+  } catch {
+    return '';
+  }
+}
+
+function formatReminderTime(ts: number, lang: 'en' | 'ar'): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
     }).format(new Date(ts));
   } catch {
     return '';
@@ -78,16 +94,20 @@ function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label
   return { icon: '📝', label: lang === 'ar' ? 'ملاحظة' : 'Note', sizeText: '' };
 }
 
-function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
+function ItemCard({ item, category, categories = [], onDelete, onTogglePin, onMoveItem, onSetReminder }: Props) {
   const { t, lang } = useI18n();
+  const isAr = lang === 'ar';
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [shareNote, setShareNote] = useState('');
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [showReminderMenu, setShowReminderMenu] = useState(false);
+  const [customDateTime, setCustomDateTime] = useState('');
 
   const platform = useMemo(() => (item.url ? detectPlatform(item.url) : 'web'), [item.url]);
-  const title = item.title || (lang === 'ar' ? 'بدون اسم' : 'Untitled');
+  const title = item.title || (isAr ? 'بدون اسم' : 'Untitled');
   const badge = useMemo(() => getFileBadge(item, lang), [item, lang]);
   const dateText = useMemo(() => formatSavedDate(item.createdAt, lang), [item.createdAt, lang]);
 
@@ -111,25 +131,20 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
 
   const toggleSpeak = () => {
     if (!('speechSynthesis' in window)) return;
-
     if (speaking) {
       window.speechSynthesis.cancel();
       setSpeaking(false);
       return;
     }
-
     window.speechSynthesis.cancel();
     const textToRead = [title, item.caption].filter(Boolean).join('. ');
     if (!textToRead) return;
 
     const utterance = new SpeechSynthesisUtterance(textToRead);
-    const hasArabic = /[\u0600-\u06FF]/.test(textToRead);
-    utterance.lang = hasArabic ? 'ar-SA' : 'en-US';
+    utterance.lang = /[\u0600-\u06FF]/.test(textToRead) ? 'ar-SA' : 'en-US';
     utterance.rate = 0.95;
-
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
-
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
@@ -152,9 +167,7 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
 
     setShareNote(
-      lang === 'ar'
-        ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل'
-        : '✅ File downloaded! Attach it in WhatsApp or email'
+      isAr ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل' : '✅ File downloaded! Attach it in WhatsApp or email'
     );
     setTimeout(() => setShareNote(''), 4500);
   };
@@ -165,10 +178,8 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
       const defaultName = item.audioBlob
         ? `${title.replace(/\s+/g, '_')}.webm`
         : item.fileName || `${title.replace(/\s+/g, '_')}`;
-      const lower = defaultName.toLowerCase();
-      const isOffice = /\.(doc|docx|xls|xlsx|ppt|pptx|zip|rar)$/.test(lower);
+      const isOffice = /\.(doc|docx|xls|xlsx|ppt|pptx|zip|rar)$/i.test(defaultName);
 
-      // ملفات الأوفيس والمضغوطة تُنزّل مباشرة لأن المتصفحات تحظر مشاركتها عبر Web Share
       if (isOffice) {
         triggerDownload(blobToSend, defaultName);
         return;
@@ -180,11 +191,7 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
 
       if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files: [fileToShare] })) {
         try {
-          await navigator.share({
-            files: [fileToShare],
-            title: title,
-            text: item.caption || title,
-          });
+          await navigator.share({ files: [fileToShare], title, text: item.caption || title });
           return;
         } catch (err: unknown) {
           if ((err as { name?: string })?.name === 'AbortError') return;
@@ -207,11 +214,23 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
 
     try {
       await navigator.clipboard?.writeText(shareText);
-      setShareNote(lang === 'ar' ? '✅ تم نسخ الرابط والمعلومات للمشاركة' : '✅ Link copied to share');
+      setShareNote(isAr ? '✅ تم نسخ الرابط والمعلومات للمشاركة' : '✅ Link copied to share');
       setTimeout(() => setShareNote(''), 3000);
     } catch {
       // ignore
     }
+  };
+
+  const applyReminder = async (ts?: number) => {
+    if (ts && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // ignore
+      }
+    }
+    onSetReminder?.(item, ts);
+    setShowReminderMenu(false);
   };
 
   const remoteThumb = useMemo(() => thumbnailForUrl(item.url), [item.url]);
@@ -250,7 +269,8 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
     });
   };
 
-  const showThumb = thumbUrl || (item.thumbUrl ?? (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined)));
+  const showThumb =
+    thumbUrl || (item.thumbUrl ?? (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined)));
 
   return (
     <div className={`card-3d rounded-2xl overflow-hidden ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
@@ -273,22 +293,26 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
       )}
       <div className="p-3">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-800">
               <span>{badge.icon}</span>
               <span>{badge.label}</span>
             </span>
             {badge.sizeText && (
-              <span className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800" dir="ltr">
+              <span
+                className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                dir="ltr"
+              >
                 {badge.sizeText}
               </span>
             )}
+            {item.reminderAt && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-purple-50 border border-purple-200 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                ⏰ {formatReminderTime(item.reminderAt, lang)}
+              </span>
+            )}
           </div>
-          {dateText && (
-            <span className="text-[10px] font-medium text-faint">
-              📅 {dateText}
-            </span>
-          )}
+          {dateText && <span className="text-[10px] font-medium text-faint">📅 {dateText}</span>}
         </div>
 
         <div className="flex items-start justify-between gap-2">
@@ -298,7 +322,7 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
               <button
                 type="button"
                 onClick={() => onTogglePin(item)}
-                title={lang === 'ar' ? 'تثبيت في المفضلة' : 'Pin to top'}
+                title={isAr ? 'تثبيت في المفضلة' : 'Pin to top'}
                 className={`rounded-full px-2 py-0.5 text-xs font-bold transition-colors ${
                   item.pinned ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-soft2 text-muted'
                 }`}
@@ -309,12 +333,12 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
             <button
               type="button"
               onClick={toggleSpeak}
-              title={lang === 'ar' ? 'استمع للمحتوى' : 'Listen'}
+              title={isAr ? 'استمع للمحتوى' : 'Listen'}
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
                 speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main hover:bg-blue-100'
               }`}
             >
-              {speaking ? (lang === 'ar' ? '⏹ إيقاف' : '⏹ Stop') : (lang === 'ar' ? '🔊 استمع' : '🔊 Listen')}
+              {speaking ? (isAr ? '⏹ إيقاف' : '⏹ Stop') : isAr ? '🔊 استمع' : '🔊 Listen'}
             </button>
             <button
               type="button"
@@ -396,8 +420,38 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
             onClick={shareSingleItem}
             className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 active:scale-95 transition-transform"
           >
-            <span>📤</span> {lang === 'ar' ? 'إرسال الملف' : 'Send Item'}
+            <span>📤</span> {isAr ? 'إرسال الملف' : 'Send Item'}
           </button>
+
+          {onMoveItem && categories.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowMoveMenu((v) => !v);
+                setShowReminderMenu(false);
+              }}
+              className="flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 active:scale-95 transition-transform"
+            >
+              <span>📁</span> {isAr ? 'نقل' : 'Move'}
+            </button>
+          )}
+
+          {onSetReminder && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowReminderMenu((v) => !v);
+                setShowMoveMenu(false);
+              }}
+              className={`flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-bold active:scale-95 transition-transform ${
+                item.reminderAt
+                  ? 'bg-purple-600 border-purple-600 text-white'
+                  : 'bg-purple-50 border-purple-200 text-purple-800'
+              }`}
+            >
+              <span>⏰</span> {isAr ? 'تذكير' : 'Remind'}
+            </button>
+          )}
 
           {item.title && (
             <button
@@ -409,6 +463,93 @@ function ItemCard({ item, category, onDelete, onTogglePin }: Props) {
             </button>
           )}
         </div>
+
+        {/* قائمة نقل العنصر إلى قسم آخر */}
+        {showMoveMenu && (
+          <div className="mt-2.5 rounded-2xl bg-soft border border-amber-300 p-2.5 space-y-1.5">
+            <p className="text-[11px] font-bold text-main">
+              {isAr ? '📁 اختر القسم الجديد لنقل العنصر إليه:' : '📁 Move item to folder:'}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {categories
+                .filter((c) => c.id !== item.categoryId)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onMoveItem?.(item, c.id);
+                      setShowMoveMenu(false);
+                    }}
+                    className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main hover:border-amber-400"
+                  >
+                    {c.icon} {isAr ? c.nameAr : c.nameEn}
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {/* قائمة ضبط التذكير الذكي */}
+        {showReminderMenu && (
+          <div className="mt-2.5 rounded-2xl bg-soft border border-purple-300 p-2.5 space-y-2">
+            <p className="text-[11px] font-bold text-main">
+              {isAr ? '⏰ متى تريد أن يذكّرك التطبيق؟' : '⏰ When should KeepTavo remind you?'}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 60 * 60 * 1000)}
+                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+              >
+                {isAr ? 'بعد ساعة' : 'In 1 hour'}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 3 * 60 * 60 * 1000)}
+                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+              >
+                {isAr ? 'بعد 3 ساعات' : 'In 3 hours'}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyReminder(Date.now() + 24 * 60 * 60 * 1000)}
+                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+              >
+                {isAr ? 'غداً نفس الوقت' : 'Tomorrow'}
+              </button>
+              {item.reminderAt && (
+                <button
+                  type="button"
+                  onClick={() => applyReminder(undefined)}
+                  className="rounded-xl bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-600"
+                >
+                  {isAr ? 'إلغاء التذكير' : 'Clear'}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 pt-1">
+              <input
+                type="datetime-local"
+                value={customDateTime}
+                onChange={(e) => setCustomDateTime(e.target.value)}
+                className="flex-1 rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] text-main"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                disabled={!customDateTime}
+                onClick={() => {
+                  const ts = new Date(customDateTime).getTime();
+                  if (!isNaN(ts) && ts > Date.now()) applyReminder(ts);
+                }}
+                className="btn-gold rounded-xl px-3 py-1.5 text-[11px] font-bold disabled:opacity-40"
+              >
+                {isAr ? 'ضبط' : 'Set'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {shareNote && (
           <p className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-bold text-emerald-800">
