@@ -13,8 +13,9 @@ interface Props {
   onRestore: () => void;
 }
 
-export default function SettingsScreen({ license, onBack, onLanguageChange, onDeactivated, onRepair, onRestore }: Props) {
+export default function SettingsScreen({ license, onBack, onLanguageChange, onRepair, onRestore }: Props) {
   const { t, lang } = useI18n();
+  const isAr = lang === 'ar';
   const [storage, setStorage] = useState<{ usage: number; quota: number; pct: number } | null>(null);
   const [repairDone, setRepairDone] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
@@ -78,7 +79,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
       </header>
 
       <div className="mx-auto max-w-md space-y-3 p-4">
-        {/* Quick Guide Button */}
+        {/* الدليل الموحد الشامل */}
         <button
           onClick={() => setShowGuide(true)}
           className="card-3d w-full rounded-2xl p-3.5 flex items-center gap-3 text-start border-2 border-sky-400/40 bg-sky-50/40"
@@ -86,10 +87,12 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
           <span className="text-xl">📘</span>
           <div className="flex-1">
             <p className="text-[13px] font-bold text-main">
-              {lang === 'ar' ? 'دليل الاستخدام السريع وجميع الأيقونات' : 'Quick Guide & All Icons'}
+              {isAr ? 'دليل المستخدم الشامل وجميع الأيقونات' : 'Complete User Guide & All Icons'}
             </p>
             <p className="text-[11px] text-muted">
-              {lang === 'ar' ? 'نبذة عن التطبيق، قفل وتثبيت الأقسام، وشرح كل الأزرار' : 'About KeepTavo, folder PIN lock & simple guide to all screens'}
+              {isAr
+                ? 'شرح كل الأزرار، الاستلام من كمبيوتر أو جهاز آخر، وبريد الدعم الفني'
+                : 'All buttons, PC/device transfers, PIN lock, and support email'}
             </p>
           </div>
           <span className="text-faint">›</span>
@@ -217,16 +220,17 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onDe
   );
 }
 
-function QuickGuideSheet({ onClose }: { onClose: () => void }) {
+export function QuickGuideSheet({ onClose }: { onClose: () => void }) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const [speaking, setSpeaking] = useState(false);
 
   const steps = isAr
     ? [
         {
           icon: '🌟',
           title: 'ما هو KeepTavo ولمن صُمم؟',
-          desc: 'KeepTavo هو خزنتك الرقمية المتكاملة ومنظم ملفاتك الذكي الذي تشتريه مرة واحدة فقط وتمتلكه للأبد — بلا اشتراكات شهرية، بلا إعلانات مزعجة، ويعمل 100% بدون إنترنت.\n\nصُمم ليخدم جميع الناس بمختلف أعمارهم واحتياجاتهم، ويُعد رفيقاً أساسياً لـ:\n• الطلاب والباحثين: لحفظ المحاضرات الصوتية الطويلة (حتى ساعتين)، والأبحاث، وملفات PDF والأوفيس وتبادلها بلمسة زر.\n• الموظفين وأصحاب الأعمال: لتنظيم المستندات، مواقع العملاء على الخرائط، وأرقام التواصل في مكان واحد آمن وسريع.\n• الأسر، كبار السن، والصغار: بواجهة مبسطة، وتكبير للخط، وبحث واستماع صوتي ذكي يغني عن الكتابة المعقدة.\n• استقلالية دائمة: تظل الروابط العامة التي تحفظ على التطبيق قابلة للفتح حتى لو حُذف الحساب الأصلي لها، بينما تبقى الملفات والفيديوهات المرفقة محفوظة في جهازك للأبد.',
+          desc: 'KeepTavo هو منظم ملفاتك وروابطك الذكي — بدون إنترنت — بدون اشتراكات. تشتريه مرة واحدة فقط وتمتلكه للأبد.\n\n• مهم جداً: يُثبَّت التطبيق ويعمل على جهاز واحد فقط (هاتف، كمبيوتر، لابتوب، أو iPad)، وتُحفظ بياناته داخل ذلك الجهاز حصراً لحماية خصوصيتك؛ لذا تختلف الروابط والملفات من جهاز لآخر.\n• يناسب جميع الأعمار: الطلاب والباحثون (محاضرات صوتية حتى ساعتين + PDF وأوفيس)، الموظفون، الأسر، كبار السن والصغار.\n• استقلالية دائمة: الروابط العامة المحفوظة تبقى قابلة للفتح حتى لو حُذف حساب ناشرها، والملفات والفيديوهات المرفقة تبقى محفوظة في جهازك للأبد.',
         },
         {
           icon: '🎛️',
@@ -236,39 +240,39 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         {
           icon: '➕',
           title: '2. حفظ أي ملف أو رابط أو محاضرة (＋ إضافة)',
-          desc: 'اضغط الزر الذهبي (＋ إضافة) في الأسفل لحفظ ملفات Word و Excel و PDF والفيديو والصور (حتى 256MB)، أو لصق روابط، أو تسجيل محاضرة صوتية (حتى ساعتين).',
+          desc: 'اضغط الزر الذهبي (＋ إضافة) لحفظ ملفات Word و Excel و PowerPoint و PDF والفيديو والصور (حتى 256MB)، أو لصق روابط، أو تسجيل محاضرة صوتية (حتى ساعتين).',
         },
         {
           icon: '⭐',
-          title: '3. تثبيت الأقسام والملفات المهمة والقفل السري (🔒)',
-          desc: '• تثبيت القسم في الأعلى (⭐): اضغط النجمة في أعلى بطاقة أي مجلد ليصعد فوراً إلى الصف الأول في الشاشة الرئيسية.\n• قفل المجلد برقم سري (🔓 / 🔒): اضغط أيقونة القفل في أعلى بطاقة أي قسم لتعيين رقم سري (4 أرقام) يحمي خصوصية محتوياته، ولإلغاء القفل اضغط القفل الأحمر (🔒) وأدخل الرقم السري.\n• تثبيت عنصر مفضل (⭐): اضغط النجمة داخل أي بطاقة ملف أو رابط لتثبيتها في أعلى الصفحة الرئيسية.',
+          title: '3. تثبيت الأقسام والملفات والقفل السري (🔒)',
+          desc: '• تثبيت القسم (⭐): اضغط النجمة في أعلى بطاقة أي قسم ليصعد فوراً إلى الصف الأول.\n• قفل القسم برقم سري (🔓 / 🔒): اضغط أيقونة القفل في أسفل بطاقة القسم لتعيين رقم سري (4 أرقام)، ولإلغاء القفل اضغط القفل الأحمر (🔒) وأدخل الرقم السري.\n• تثبيت عنصر مفضل (⭐): اضغط النجمة داخل أي بطاقة لتثبيتها في أعلى الصفحة الرئيسية.',
         },
         {
-          icon: '🎙️',
-          title: '4. البحث والاستماع بالصوت بدون إنترنت',
-          desc: 'اضغط الميكروفون (🎙️) بجانب شريط البحث للبحث بصوتك، واضغط زر (🔊 استمع) داخل أي بطاقة ليقرأها التطبيق بصوت واضح بدون إنترنت.',
+          icon: '⏰',
+          title: '4. نقل الملفات بين الأقسام والتذكير بالمواعيد (📁 و ⏰)',
+          desc: '• نقل العنصر (📁 نقل): اضغط زر (نقل) داخل أي بطاقة واختر القسم الجديد لينتقل الملف أو الرابط فوراً.\n• التذكير الذكي (⏰ تذكير): اضغط زر (تذكير) داخل أي بطاقة واضبط وقت التنبيه ليصلك إشعار في الموعد المحدد.',
         },
         {
           icon: '📤',
-          title: '5. إرسال ملف واحد أو قسم كامل (📤 و 📥)',
-          desc: 'لإرسال ملف واحد بصيغته الأصلية اضغط (📤 إرسال الملف) داخل البطاقة. ولإرسال قسم كامل اضغط (📤 إرسال) على بطاقة القسم، والمستلم يفتحه من مربع (📥 استلام قسم) الأخضر.',
+          title: '5. آلية إرسال واستلام ملف أو قسم كامل من كمبيوتر أو جهاز آخر',
+          desc: '• إرسال واستلام ملف واحد (Word, PDF, صورة, فيديو): من الجهاز المُرسِل اضغط (📤 إرسال الملف) داخل البطاقة وأرسله عبر واتساب أو الإيميل أو البلوتوث. وفي الجهاز المُستقبِل (هاتف زميلك أو جهازك الآخر) افتح تطبيق KeepTavo واضغط (＋ إضافة ← 📎 إرفاق ملف) واختر الملف المستلم لحفظه في القسم المطلوب.\n• إرسال واستلام قسم/مجلد كامل بكل محتوياته: من الجهاز المُرسِل اضغط (📤 إرسال) على بطاقة القسم (يُرسل قسماً كاملاً في كل مرة). وفي الجهاز المُستقبِل افتح KeepTavo واضغط مربع (📥 استلام قسم) الأخضر واختر الملف المستلم؛ فيُضاف القسم كاملاً بكل ملفاته وروابطه وصوتياته بضغطة واحدة.',
         },
         {
           icon: '📲',
-          title: '6. نقل كل أقسامك وبياناتك بين الكمبيوتر والموبايل',
-          desc: 'لأن بياناتك محفوظة داخل جهازك فقط لحماية خصوصيتك، فإن الأقسام التي تنشئها على الكمبيوتر لا تظهر تلقائياً على الموبايل. لنقلها دفعة واحدة: من الكمبيوتر اضغط (⚙️ ضبط ← 💾 حفظ نسخة احتياطية كاملة)، أرسل الملف إلى موبايلك عبر واتساب أو الإيميل، ثم من الموبايل اضغط (⚙️ ضبط ← ♻️ استعادة نسخة احتياطية) واختر الملف؛ فتظهر كل أقسامك وملفاتك فوراً.',
+          title: '6. نقل كل بياناتك عند تغيير الجهاز أو بين الكمبيوتر والموبايل',
+          desc: 'لنقل جميع أقسامك دفعة واحدة: من الجهاز الأول اضغط (⚙️ ضبط ← 💾 حفظ نسخة احتياطية كاملة)، أرسل الملف إلى جهازك الثاني، ثم من الجهاز الثاني اضغط (⚙️ ضبط ← ♻️ استعادة نسخة احتياطية) واختر الملف. وعند تغيير جهازك نهائياً استخدم (🔁 ترحيل الترخيص) لنقل رخصتك مجاناً.',
         },
         {
-          icon: '⚙️',
-          title: '7. شرح بقية أزرار الإعدادات والضبط (⚙️)',
-          desc: '• 🔑 الترخيص ورمز الترحيل: يربط التطبيق بجهازك، وعند شراء جهاز جديد اضغط (🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة (KT-TX) ينقل رخصتك مجاناً ويوقف القديم.\n• 💾 المساحة المستخدمة (🔒): توضح حجم ملفاتك مقارنة بالمساحة المتاحة في جهازك، وعلامة القفل 🔒 تعني حماية بياناتك من المسح التلقائي.\n• 🔄 تحديث وإصلاح الذاكرة: ينعش التطبيق دون المساس بملفاتك.\n• 🩺 فحص توافق الجهاز: يتأكد من جاهزية الميكروفون والصوت والتخزين في جهازك.',
+          icon: '📧',
+          title: '7. الدعم الفني والتواصل مع الشركة',
+          desc: 'لأي استفسار أو مساعدة تقنية، يسعدنا تواصلكم مع فريق شركة صروح العز للتجارة الحديثة عبر البريد الإلكتروني الرسمي:\ninfo@sorouhalezz.com',
         },
       ]
     : [
         {
           icon: '🌟',
-          title: 'What is KeepTavo & Who Is It For?',
-          desc: 'KeepTavo is your all-in-one smart file and link organizer that you buy once and own forever — zero monthly subscriptions, zero ads, and 100% offline.\n\nBuilt to serve everyone across all ages and daily needs:\n• Students & Researchers: Save long voice lectures (up to 2 hours), research papers, PDFs, and Office files and share them in one tap.\n• Employees & Business Owners: Organize documents, client map pins, and contact numbers in one fast, private vault.\n• Families, Seniors & Kids: Simple interface with Large Text mode, voice search, and offline audio playback.\n• Permanent Independence: Public links saved on the app remain openable even if their original account is deleted, while attached files and videos stay saved on your device forever.',
+          title: 'What is KeepTavo?',
+          desc: 'KeepTavo is your Smart File & Link Organizer — Offline — Zero Subscriptions. Buy once and own forever.\n\n• Single-Device License: KeepTavo installs and runs on one device only (phone, PC, laptop, or iPad). Data stays strictly inside that device for privacy, so saved items differ from one device to another.\n• Built for Everyone: Students & researchers (up to 2-hour voice lectures, PDF, Office), employees, families, seniors, and kids.\n• Permanent Independence: Public links remain openable even if the original publisher’s account is deleted, and attached files stay on your device forever.',
         },
         {
           icon: '🎛️',
@@ -278,45 +282,80 @@ function QuickGuideSheet({ onClose }: { onClose: () => void }) {
         {
           icon: '➕',
           title: '2. Save Any File, Link or Lecture (＋ Add)',
-          desc: 'Tap the gold (＋ Add) button to save Word, Excel, PDF, Video, and Images (up to 256MB), paste links, or record voice lectures (up to 2 hours).',
+          desc: 'Tap the gold (＋ Add) button to save Word, Excel, PowerPoint, PDF, Video, and Images (up to 256MB), paste links, or record voice lectures (up to 2 hours).',
         },
         {
           icon: '⭐',
           title: '3. Pin Folders & Items + Folder PIN Lock (🔒)',
-          desc: '• Pin Folder to Top (⭐): Tap the star on any folder card to move it to the top row of the home screen.\n• Lock Folder with PIN (🔓 / 🔒): Tap the lock icon on any folder card to set a 4-digit PIN protecting its contents; tap the red lock (🔒) and enter your PIN to remove the lock.\n• Pin Favorite Item (⭐): Tap the star inside any item card to pin it at the top of the home screen.',
+          desc: '• Pin Folder (⭐): Tap the star on any folder card to move it to the top row.\n• Lock Folder with PIN (🔓 / 🔒): Tap the lock icon at the bottom of any folder card to set a 4-digit PIN; tap the red lock (🔒) and enter your PIN to unlock.\n• Pin Favorite Item (⭐): Tap the star inside any card to pin it at the top.',
         },
         {
-          icon: '🎙️',
-          title: '4. Offline Voice Search & Audio Playback',
-          desc: 'Tap (🎙️) next to the search bar to search by voice, and tap (🔊 Listen) on any card to hear it read aloud offline.',
+          icon: '⏰',
+          title: '4. Move Items Between Folders & Smart Reminders (📁 & ⏰)',
+          desc: '• Move Item (📁 Move): Tap Move on any card and select another folder to transfer it instantly.\n• Smart Reminder (⏰ Remind): Tap Remind on any card to schedule an alert.',
         },
         {
           icon: '📤',
-          title: '5. Send One File or an Entire Folder (📤 & 📥)',
-          desc: 'Tap (📤 Send Item) on a card to send the original file. Tap (📤 Send) on a folder card to share the whole folder; the receiver imports it via (📥 Receive Folder).',
+          title: '5. Sending & Receiving Files or Full Folders from PC or Another Device',
+          desc: '• Single File (Word, PDF, Image, Video): On the sending device tap (📤 Send Item) and send via WhatsApp, email, or Bluetooth. On the receiving device (a colleague’s phone or your other device), open KeepTavo, tap (＋ Add → 📎 Attach File), and pick the received file.\n• Entire Folder (All Contents at Once): On the sending device tap (📤 Send) on the folder card. On the receiving device open KeepTavo and tap the green (📥 Receive Folder) card to import the entire folder with all its files and links in one tap.',
         },
         {
           icon: '📲',
-          title: '6. Moving All Folders Between PC & Mobile',
-          desc: 'Because your data stays strictly on your device for privacy, folders created on a PC do not automatically appear on your phone. To copy everything at once: on your PC tap (⚙️ Settings → 💾 Save Full Backup), send the file to your phone via WhatsApp or email, then on your phone tap (⚙️ Settings → ♻️ Restore Backup) and select the file.',
+          title: '6. Moving All Data Between PC & Mobile or Switching Devices',
+          desc: 'To copy all folders at once: tap (⚙️ Settings → 💾 Save Full Backup), send the file to your other device, then tap (⚙️ Settings → ♻️ Restore Backup). When replacing your device, use (🔁 Transfer License) to move your license for free.',
         },
         {
-          icon: '⚙️',
-          title: '7. Other Settings Screen Options (⚙️)',
-          desc: '• 🔑 License & Transfer Token: Locks your license to your device; tap (🔁 Transfer License) to get a one-time token (KT-TX) when switching devices.\n• 💾 Storage Used (🔒): Shows your used space vs. device quota; the green lock 🔒 means your data is protected from automatic browser cleanup.\n• 🔄 Refresh & Repair Cache: Refreshes app files safely without touching your data.\n• 🩺 Device Compatibility Check: Verifies mic, audio, and offline storage support.',
+          icon: '📧',
+          title: '7. Technical Support & Contact',
+          desc: 'For support or inquiries, contact Sorouh Al Ezz Modern Trading at our official email:\ninfo@sorouhalezz.com',
         },
       ];
+
+  const toggleReadGuide = () => {
+    if (!('speechSynthesis' in window)) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const fullText = steps.map((s) => `${s.title}. ${s.desc}`).join('\n');
+    const u = new SpeechSynthesisUtterance(fullText);
+    u.lang = isAr ? 'ar-SA' : 'en-US';
+    u.rate = 0.95;
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(u);
+  };
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 animate-fade-in sm:items-center">
       <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card border border-line p-5 pb-9 animate-slide-up sm:rounded-3xl sm:pb-5">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-base font-bold text-main">
-            📘 {isAr ? 'دليل الاستخدام وجميع الشاشات' : 'Quick Guide & All Screens'}
+            📘 {isAr ? 'دليل المستخدم الشامل' : 'Complete User Guide'}
           </h2>
-          <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
-            ✕
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleReadGuide}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-sky-100 text-sky-800'
+              }`}
+            >
+              {speaking ? (isAr ? '⏹ إيقاف' : '⏹ Stop') : isAr ? '🔊 استمع للدليل' : '🔊 Listen'}
+            </button>
+            <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
+              ✕
+            </button>
+          </div>
         </div>
         <div className="space-y-2.5">
           {steps.map((s) => (
