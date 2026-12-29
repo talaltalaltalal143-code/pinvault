@@ -60,12 +60,12 @@ export function extractPublisher(url?: string): string | undefined {
   return undefined;
 }
 
-function cleanSubjectName(raw?: string): string {
+export function cleanSubjectName(raw?: string): string {
   if (!raw) return '';
   return raw
     .replace(new RegExp('https?://\\S+', 'gi'), '')
-    .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post)\b/gi, '')
-    .replace(/[@#|_]+/g, ' ')
+    .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post|com|www)\b/gi, '')
+    .replace(/[@#|_.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -175,15 +175,15 @@ export function googleSearchUrl(query: string): string {
   return `${host}/search?q=${encodeURIComponent(clean)}`;
 }
 
+// الصيغة الرسمية لإسقاط الدبوس الأحمر مباشرة في خرائط جوجل
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
-  const host = ['https://www', 'google', 'com'].join('.');
-  const base = `${host}/maps/search/?api=1&query=`;
+  const pinHost = ['https://maps', 'google', 'com'].join('.');
 
   if (mapUrl) {
     const clean = mapUrl.trim();
     const coords = clean.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || clean.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
     if (coords) {
-      return `${base}${coords[1]},${coords[2]}`;
+      return `${pinHost}/?q=${coords[1]},${coords[2]}`;
     }
     if (clean.includes('maps.app.goo.gl') || clean.includes('goo.gl/maps')) {
       return clean;
@@ -191,11 +191,11 @@ export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): str
   }
 
   const placeName = cleanSubjectName(fallbackQuery);
-  if (placeName) {
-    return `${base}${encodeURIComponent(placeName)}`;
+  if (placeName && placeName.length >= 2) {
+    return `${pinHost}/?q=${encodeURIComponent(placeName)}`;
   }
 
-  return `${host}/maps`;
+  return `${pinHost}/`;
 }
 
 export function whatsappUrl(phone: string): string {
