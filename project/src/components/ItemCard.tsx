@@ -199,7 +199,7 @@ function ItemCard({ item, categories, onDelete, onTogglePin, onMoveItem, onSetRe
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    flashNote(isAr ? '✅ تم تنزيل الملف! أرفقه الآن في واتساب أو الإيميل' : '✅ File downloaded! Attach it in WhatsApp or email', 4500);
+    flashNote(isAr ? '✅ تم تنزيل الملف! أرفقه الآن في تطبيقات المراسلة أو البريد' : '✅ File downloaded! Attach it in messaging or email', 4500);
   };
 
   const shareSingleItem = async () => {
@@ -522,18 +522,18 @@ function ItemCard({ item, categories, onDelete, onTogglePin, onMoveItem, onSetRe
           )}
         </div>
 
-        {/* مربع تحديد اسم المطعم/المكان لإسقاط الدبوس على الخريطة */}
+        {/* مربع تحديد اسم المطعم أو العيادة المحددة لإسقاط الدبوس على الخريطة */}
         {showMapInput && (
           <div className="mt-2 rounded-xl bg-soft border border-sky-300 p-2 space-y-1.5">
             <p className="text-[10px] font-bold text-main">
-              {isAr ? '📍 اكتب اسم المطعم أو العيادة لوضع الدبوس على الخريطة:' : '📍 Enter restaurant or clinic name to drop a map pin:'}
+              {isAr ? '📍 اكتب اسم المطعم أو العيادة المحددة لوضع الدبوس على الخريطة:' : '📍 Enter the specific restaurant or clinic name to drop a map pin:'}
             </p>
             <div className="flex items-center gap-1.5">
               <input
                 value={placeInput}
                 onChange={(e) => setPlaceInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && savePlaceAndOpenMap()}
-                placeholder={isAr ? 'مثال: مطعم روزنة مسقط' : 'e.g. Rozna Restaurant Muscat'}
+                placeholder={isAr ? 'اكتب اسم المطعم أو العيادة المحددة…' : 'Enter specific restaurant or clinic name…'}
                 autoFocus
                 className="flex-1 rounded-lg bg-card border border-line px-2.5 py-1.5 text-[11px] text-main"
               />
