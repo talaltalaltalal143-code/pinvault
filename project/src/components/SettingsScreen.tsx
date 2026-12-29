@@ -22,6 +22,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
   const [transferToken, setTransferToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showCompat, setShowCompat] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
   const [persistent, setPersistent] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
@@ -193,6 +194,15 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
           <span className="text-faint">›</span>
         </button>
 
+        {/* زر عرض اتفاقية الترخيص وشروط الاستخدام */}
+        <button onClick={() => setShowTerms(true)} className="card-3d w-full rounded-2xl p-3.5 flex items-center gap-3 text-start">
+          <span className="text-xl">📜</span>
+          <p className="text-[13px] font-semibold text-main flex-1">
+            {isAr ? 'اتفاقية الترخيص وشروط الاستخدام' : 'License Agreement & Terms of Use'}
+          </p>
+          <span className="text-faint">›</span>
+        </button>
+
         {/* بطاقة الاستفسارات العامة */}
         <div className="card-3d rounded-2xl p-3.5 text-center">
           <p className="text-[11px] font-bold text-muted">
@@ -205,6 +215,100 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
       </div>
 
       {showCompat && <CompatSheet onClose={() => setShowCompat(false)} />}
+      {showTerms && <TermsSheet onClose={() => setShowTerms(false)} />}
+    </div>
+  );
+}
+
+function TermsSheet({ onClose }: { onClose: () => void }) {
+  const { lang } = useI18n();
+  const isAr = lang === 'ar';
+
+  const clauses = isAr
+    ? [
+        {
+          title: '1. الملكية الفكرية والاستقلالية التجارية:',
+          body: 'تطبيق KeepTavo منتج برمجي مستقل بالكامل وغير تابع أو مدعوم من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة خارجية، وتخضع الروابط المحفوظة لشروط منصاتها الأصلية.',
+        },
+        {
+          title: '2. نطاق الترخيص (جهاز واحد واستقلالية البيانات):',
+          body: 'يُمنح المشتري رخصة استخدام شخصية دائمة (لمرة واحدة) مخصصة لجهاز واحد فقط (هاتف، كمبيوتر، لابتوب، أو جهاز لوحي). تُخزَّن جميع البيانات محلياً داخل ذلك الجهاز فقط وتختلف المحفوظات من جهاز لآخر دون مزامنة سحابية تلقائية، ويلتزم المستخدم بعمل نسخة احتياطية وترحيل الترخيص قبل تغيير جهازه.',
+        },
+        {
+          title: '3. حماية الفئات العمرية والرقابة الأسرية (الكبار والصغار):',
+          body: 'التطبيق خالٍ تماماً من الإعلانات أو المحتوى العام المفتوح. في حال استخدام التطبيق من قِبل القُصَّر أو الصغار، تقع مسؤولية الإشراف والتوجيه على ولي الأمر أو الوصي القانوني، ويتحمل المستخدم وحده المسؤولية القانونية والأخلاقية عن المحتوى الذي يحفظه أو يشاركه.',
+        },
+        {
+          title: '4. طبيعة المنتج المستقل وحدود المسؤولية:',
+          body: 'يُباع التطبيق كنسخة برمجية مستقلة مكتملة لمرة واحدة ("كما هي")، ويعمل ذاتياً على جهازك دون الحاجة لخدمات سحابية أو اشتراكات مستمرة، ويُكتفى بالدليل التفاعلي المدمج لشرح جميع وظائفه. ونظراً لأن بياناتك تُحفظ محلياً في جهازك فقط دون أي وصول من طرفنا، تقع مسؤولية عمل النسخ الاحتياطي وتأمين الجهاز وحفظ الرقم السري للمجلدات (PIN) على عاتق المستخدم وحده.',
+        },
+        {
+          title: '5. حظر النسخ وسياسة المنتجات الرقمية:',
+          body: 'يُحظر تماماً نسخ التطبيق، إعادة بيعه، توزيع مفاتيح التفعيل، أو هندسته عكسياً. نظراً لطبيعة المنتج الرقمي الفوري، يُعد تفعيل الرخصة وبدء الاستخدام موافقة نهائية غير قابلة للاسترجاع.',
+        },
+        {
+          title: '6. الأمن السيبراني والفيروسات والاختراقات الخارجية:',
+          body: 'يعمل التطبيق كخزنة تنظيم محلية داخل جهازك ولا يقوم بفحص الملفات أو الصور أو الفيديوهات أو الروابط التي تستوردها أو تستقبلها من أجهزة أو أطراف خارجية. لا نتحمل أي مسؤولية قانونية أو تقنية أو مادية عن أي فيروسات أو برمجيات خبيثة قد تحتويها الملفات المحفوظة، أو عن أي هجمات إلكترونية (هكرز) أو اختراقات مشبوهة يتعرض لها جهاز المستخدم أو بياناته، وتقع مسؤولية تأمين الجهاز وحمايته على عاتق المستخدم وحده.',
+        },
+      ]
+    : [
+        {
+          title: '1. Intellectual Property & Independence:',
+          body: 'KeepTavo is an independent software product not affiliated with or endorsed by Google, Meta, TikTok, Snapchat, WhatsApp, or any third-party platform. Saved links remain subject to their original platforms’ terms.',
+        },
+        {
+          title: '2. License Scope (Single Device & Local Storage):',
+          body: 'This one-time lifetime license grants personal use on a single device only (phone, PC, laptop, or tablet). All data is stored locally on that specific device and differs across devices with no cloud sync. Users must create backups and use License Transfer before switching devices.',
+        },
+        {
+          title: '3. Age Groups & Parental Supervision (Adults & Minors):',
+          body: 'KeepTavo contains zero ads or public feeds. When used by minors or children, parents or legal guardians bear full responsibility for supervision and guidance. Users are solely responsible for all content they save or share.',
+        },
+        {
+          title: '4. Standalone Product Nature & Limitation of Liability:',
+          body: 'The application is licensed as a complete, standalone one-time software edition ("as is") operating locally on your device without cloud services or ongoing subscriptions, accompanied by its built-in interactive user guide. Because your data remains strictly on your device with zero access from our side, maintaining backups, device security, and folder PIN codes rests solely with the user.',
+        },
+        {
+          title: '5. Anti-Piracy & Digital Goods Policy:',
+          body: 'Copying, reselling, distributing license keys, or reverse-engineering the app is strictly prohibited. Due to the nature of instant digital products, license activation constitutes final acceptance and is non-refundable.',
+        },
+        {
+          title: '6. Cybersecurity, Viruses & External Breaches:',
+          body: 'The app operates as a local organizer on your device and does not scan files, photos, videos, or links imported or received from external sources. We bear no legal, technical, or financial liability for any viruses or malware contained in saved files, nor for any cyberattacks (hackers) or suspicious breaches affecting the user’s device or data; securing the device remains the sole responsibility of the user.',
+        },
+      ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 animate-fade-in sm:items-center">
+      <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card border border-line p-5 pb-9 animate-slide-up sm:rounded-3xl sm:pb-5">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-bold text-main">
+            📜 {isAr ? 'اتفاقية الترخيص وشروط الاستخدام' : 'License Agreement & Terms of Use'}
+          </h2>
+          <button onClick={onClose} className="rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-muted">
+            ✕
+          </button>
+        </div>
+        <div className="space-y-2.5">
+          {clauses.map((c) => (
+            <div key={c.title} className="rounded-2xl bg-soft border border-line p-3.5">
+              <p className="text-xs font-bold text-main">{c.title}</p>
+              <p className="mt-1 text-xs text-muted leading-relaxed">{c.body}</p>
+            </div>
+          ))}
+          <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-center">
+            <p className="text-[11px] font-bold text-sky-900">
+              {isAr ? '📧 للاستفسارات العامة:' : '📧 General Inquiries:'}
+            </p>
+            <p className="mt-0.5 text-xs font-mono font-bold text-sky-700" dir="ltr">
+              info@sorouhalezz.com
+            </p>
+          </div>
+        </div>
+        <button onClick={onClose} className="btn-gold mt-4 w-full rounded-2xl py-3 text-sm font-bold">
+          {isAr ? 'إغلاق' : 'Close'}
+        </button>
+      </div>
     </div>
   );
 }
