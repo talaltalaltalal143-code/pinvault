@@ -14,7 +14,7 @@ export default function EulaModal({ onAccept }: Props) {
     ? [
         {
           title: '1. الملكية الفكرية والاستقلالية التجارية:',
-          body: 'تطبيق KeepTavo مملوك بالكامل لشركة صروح العز للتجارة الحديثة، وهو أداة تنظيم مستقلة تماماً غير تابعة أو مدعومة من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة خارجية، وتخضع الروابط المحفوظة لشروط منصاتها الأصلية.',
+          body: 'تطبيق KeepTavo منتج برمجي مستقل بالكامل وغير تابع أو مدعوم من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة خارجية، وتخضع الروابط المحفوظة لشروط منصاتها الأصلية.',
         },
         {
           title: '2. نطاق الترخيص (جهاز واحد واستقلالية البيانات):',
@@ -25,22 +25,22 @@ export default function EulaModal({ onAccept }: Props) {
           body: 'التطبيق خالٍ تماماً من الإعلانات أو المحتوى العام المفتوح. في حال استخدام التطبيق من قِبل القُصَّر أو الصغار، تقع مسؤولية الإشراف والتوجيه على ولي الأمر أو الوصي القانوني، ويتحمل المستخدم وحده المسؤولية القانونية والأخلاقية عن المحتوى الذي يحفظه أو يشاركه.',
         },
         {
-          title: '4. حدود الضمان والمسؤولية عن البيانات:',
-          body: 'يُقدَّم التطبيق "كما هو" دون ضمانات ضمنية. ولأن الشركة لا تطلع على بياناتك ولا تملك نسخة منها، فإنها غير مسؤولة عن فقدان البيانات بسبب تلف الجهاز أو مسح بيانات المتصفح/التطبيق، أو نسيان الرقم السري لقفل المجلدات (PIN)، أو إعدادات توفير الطاقة.',
+          title: '4. طبيعة المنتج المستقل وحدود المسؤولية:',
+          body: 'يُباع التطبيق كنسخة برمجية مستقلة مكتملة لمرة واحدة ("كما هي")، ويعمل ذاتياً على جهازك دون الحاجة لخدمات سحابية أو اشتراكات مستمرة، ويُكتفى بالدليل التفاعلي المدمج لشرح جميع وظائفه. ونظراً لأن بياناتك تُحفظ محلياً في جهازك فقط دون أي وصول من طرفنا، تقع مسؤولية عمل النسخ الاحتياطي وتأمين الجهاز وحفظ الرقم السري للمجلدات (PIN) على عاتق المستخدم وحده.',
         },
         {
           title: '5. حظر النسخ وسياسة المنتجات الرقمية:',
-          body: 'يُحظر تماماً نسخ التطبيق، إعادة بيعه، توزيع مفاتيح التفعيل، أو هندسته عكسياً. نظراً لطبيعة المنتج الرقمي الفوري، يُعد تفعيل الرخصة وبدء الاستخدام موافقة نهائية غير قابلة للاسترجاع إلا في حال وجود عيب تقني جوهري يتعذر حله عبر الدعم الفني.',
+          body: 'يُحظر تماماً نسخ التطبيق، إعادة بيعه، توزيع مفاتيح التفعيل، أو هندسته عكسياً. نظراً لطبيعة المنتج الرقمي الفوري، يُعد تفعيل الرخصة وبدء الاستخدام موافقة نهائية غير قابلة للاسترجاع.',
         },
         {
           title: '6. الأمن السيبراني والفيروسات والاختراقات الخارجية:',
-          body: 'يعمل التطبيق كخزنة تنظيم محلية داخل جهازك ولا يقوم بفحص الملفات أو الصور أو الفيديوهات أو الروابط التي تستوردها أو تستقبلها من أجهزة أو أطراف خارجية. لا تتحمل شركة صروح العز للتجارة الحديثة أي مسؤولية قانونية أو تقنية أو مادية عن أي فيروسات أو برمجيات خبيثة قد تحتويها الملفات المحفوظة، أو عن أي هجمات إلكترونية (هكرز) أو اختراقات مشبوهة يتعرض لها جهاز المستخدم أو بياناته، وتقع مسؤولية تأمين الجهاز وحمايته على عاتق المستخدم وحده.',
+          body: 'يعمل التطبيق كخزنة تنظيم محلية داخل جهازك ولا يقوم بفحص الملفات أو الصور أو الفيديوهات أو الروابط التي تستوردها أو تستقبلها من أجهزة أو أطراف خارجية. لا نتحمل أي مسؤولية قانونية أو تقنية أو مادية عن أي فيروسات أو برمجيات خبيثة قد تحتويها الملفات المحفوظة، أو عن أي هجمات إلكترونية (هكرز) أو اختراقات مشبوهة يتعرض لها جهاز المستخدم أو بياناته، وتقع مسؤولية تأمين الجهاز وحمايته على عاتق المستخدم وحده.',
         },
       ]
     : [
         {
           title: '1. Intellectual Property & Independence:',
-          body: 'KeepTavo is owned by Sorouh Al Ezz Modern Trading. It is an independent organizer not affiliated with or endorsed by Google, Meta, TikTok, Snapchat, WhatsApp, or any third-party platform. Saved links remain subject to their original platforms’ terms.',
+          body: 'KeepTavo is an independent software product not affiliated with or endorsed by Google, Meta, TikTok, Snapchat, WhatsApp, or any third-party platform. Saved links remain subject to their original platforms’ terms.',
         },
         {
           title: '2. License Scope (Single Device & Local Storage):',
@@ -51,16 +51,16 @@ export default function EulaModal({ onAccept }: Props) {
           body: 'KeepTavo contains zero ads or public feeds. When used by minors or children, parents or legal guardians bear full responsibility for supervision and guidance. Users are solely responsible for all content they save or share.',
         },
         {
-          title: '4. Disclaimer of Warranties & Data Liability:',
-          body: 'The app is provided "as is". Because we never access or store your data, the company is not liable for data loss caused by device failure, clearing browser/app storage, forgetting folder PIN codes, or device battery-saving restrictions.',
+          title: '4. Standalone Product Nature & Limitation of Liability:',
+          body: 'The application is licensed as a complete, standalone one-time software edition ("as is") operating locally on your device without cloud services or ongoing subscriptions, accompanied by its built-in interactive user guide. Because your data remains strictly on your device with zero access from our side, maintaining backups, device security, and folder PIN codes rests solely with the user.',
         },
         {
           title: '5. Anti-Piracy & Digital Goods Policy:',
-          body: 'Copying, reselling, distributing license keys, or reverse-engineering the app is strictly prohibited. Due to the nature of instant digital products, license activation constitutes final acceptance and is non-refundable except for unresolvable core technical defects.',
+          body: 'Copying, reselling, distributing license keys, or reverse-engineering the app is strictly prohibited. Due to the nature of instant digital products, license activation constitutes final acceptance and is non-refundable.',
         },
         {
           title: '6. Cybersecurity, Viruses & External Breaches:',
-          body: 'The app operates as a local organizer on your device and does not scan files, photos, videos, or links imported or received from external sources. Sorouh Al Ezz Modern Trading bears no legal, technical, or financial liability for any viruses or malware contained in saved files, nor for any cyberattacks (hackers) or suspicious breaches affecting the user’s device or data; securing the device remains the sole responsibility of the user.',
+          body: 'The app operates as a local organizer on your device and does not scan files, photos, videos, or links imported or received from external sources. We bear no legal, technical, or financial liability for any viruses or malware contained in saved files, nor for any cyberattacks (hackers) or suspicious breaches affecting the user’s device or data; securing the device remains the sole responsibility of the user.',
         },
       ];
 
@@ -68,7 +68,7 @@ export default function EulaModal({ onAccept }: Props) {
     if (!agreed) return;
     try {
       localStorage.setItem('kt-eula-accepted-at', new Date().toISOString());
-      localStorage.setItem('kt-eula-version', '2.0');
+      localStorage.setItem('kt-eula-version', '2.1');
     } catch {}
     onAccept();
   };
@@ -83,7 +83,7 @@ export default function EulaModal({ onAccept }: Props) {
               {isAr ? 'اتفاقية الترخيص وشروط الاستخدام الإلزامية' : 'Mandatory End-User License Agreement'}
             </h2>
             <p className="text-[11px] text-faint">
-              {isAr ? 'شركة صروح العز للتجارة الحديثة — شراء لمرة واحدة' : 'Sorouh Al Ezz Modern Trading — One-Time Purchase'}
+              {isAr ? 'نسخة مستقلة مكتملة — شراء لمرة واحدة' : 'Complete Standalone Edition — One-Time Purchase'}
             </p>
           </div>
         </div>
@@ -98,7 +98,7 @@ export default function EulaModal({ onAccept }: Props) {
 
           <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-center">
             <p className="text-[11px] font-bold text-sky-900">
-              {isAr ? '📧 البريد الرسمي للدعم الفني والاستفسارات:' : '📧 Official Technical Support Email:'}
+              {isAr ? '📧 للاستفسارات العامة:' : '📧 General Inquiries:'}
             </p>
             <p className="mt-0.5 text-xs font-mono font-bold text-sky-700" dir="ltr">
               info@sorouhalezz.com
@@ -106,7 +106,6 @@ export default function EulaModal({ onAccept }: Props) {
           </div>
         </div>
 
-        {/* خانة الموافقة الإلزامية */}
         <label className="flex items-start gap-2.5 rounded-2xl bg-amber-50 border border-amber-300 p-3 cursor-pointer select-none">
           <input
             type="checkbox"
