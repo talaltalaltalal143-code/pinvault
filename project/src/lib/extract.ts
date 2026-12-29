@@ -65,6 +65,7 @@ export function cleanSubjectName(raw?: string): string {
   return raw
     .replace(new RegExp('https?://\\S+', 'gi'), '')
     .replace(/\b(instagram|tiktok|facebook|youtube|snapchat|whatsapp|reel|reels|video|post|com|www)\b/gi, '')
+    .replace(/([a-zA-Z\u0600-\u06FF])\d+\b/g, '$1')
     .replace(/[@#|_.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -175,7 +176,6 @@ export function googleSearchUrl(query: string): string {
   return `${host}/search?q=${encodeURIComponent(clean)}`;
 }
 
-// الصيغة الرسمية لإسقاط الدبوس الأحمر مباشرة في خرائط جوجل
 export function mapsUrl(mapUrl: string | undefined, fallbackQuery?: string): string {
   const pinHost = ['https://maps', 'google', 'com'].join('.');
 
