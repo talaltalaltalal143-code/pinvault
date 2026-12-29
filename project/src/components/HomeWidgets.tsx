@@ -28,7 +28,7 @@ export function SpeakerGuideButton() {
         {
           icon: '➕',
           title: '3. حفظ أي ملف أو رابط أو محاضرة (＋ إضافة)',
-          desc: '• اضغط الزر الذهبي (＋ إضافة) لحفظ المستندات والصور والفيديو، أو لصق روابط، أو تسجيل محاضرة صوتية.\n• 📍 نصيحة الخريطة: عند حفظ رابط مطعم أو عيادة، اكتب اسم المطعم أو العيادة المحددة بوضوح في خانة الاسم ليضع تطبيق الخرائط الدبوس على موقعه بدقة 100%.\n• كما يمكنك الحفظ مباشرة من زر (مشاركة) داخل التطبيقات والمتصفحات دون نسخ ولصق.',
+          desc: '• اضغط الزر الذهبي (＋ إضافة) لحفظ المستندات والصور والفيديو، أو لصق روابط، أو تسجيل محاضرة صوتية.\n• 📍 نصيحة الخريطة: عند حفظ رابط مطعم أو عيادة من منصات التواصل، اكتب اسم المطعم أو العيادة المحددة بوضوح في خانة الاسم ليضع تطبيق الخرائط الدبوس على موقعه بدقة 100%.\n• كما يمكنك الحفظ مباشرة من زر (مشاركة) داخل التطبيقات والمتصفحات دون نسخ ولصق.',
         },
         {
           icon: '🔒',
@@ -56,9 +56,9 @@ export function SpeakerGuideButton() {
           desc: '• لنقل كل أقسامك دفعة واحدة: من الجهاز الأول اضغط (⚙️ ضبط ← 💾 حفظ نسخة احتياطية كاملة)، أرسل الملف إلى جهازك الثاني، ثم من الجهاز الثاني اضغط (⚙️ ضبط ← ♻️ استعادة نسخة احتياطية) واختر الملف.\n• عند شراء جهاز جديد نهائياً: استخدم (⚙️ ضبط ← 🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة (KT-TX) ينقل رخصتك مجاناً.',
         },
         {
-          icon: '📧',
-          title: '9. الدعم الفني والتواصل الرسمي',
-          desc: 'لأي استفسار أو مساعدة تقنية، يسعدنا تواصلكم مع فريق شركة صروح العز للتجارة الحديثة عبر البريد الإلكتروني الرسمي:\ninfo@sorouhalezz.com',
+          icon: '🌟',
+          title: '9. منتج مستقل مكتمل للأبد والاستفسارات العامة',
+          desc: 'صُمّم KeepTavo كنسخة نهائية متكاملة تعمل ذاتياً بالكامل داخل جهازك بدون الحاجة لخوادم خارجية أو اشتراكات شهرية، ومزوّد بهذا الدليل التفاعلي الشامل (مقروء وصوتي 🔊) وأدوات صيانة ذاتية مدمجة تغنيك عن أي دعم فني خارجي.\nللاستفسارات العامة: info@sorouhalezz.com',
         },
       ]
     : [
@@ -108,9 +108,9 @@ export function SpeakerGuideButton() {
           desc: '• To copy all folders at once: tap (⚙️ Settings → 💾 Save Full Backup), send the file to your other device, then tap (⚙️ Settings → ♻️ Restore Backup).\n• When replacing your device permanently: use (⚙️ Settings → 🔁 Transfer License) to get a one-time token (KT-TX) free of charge.',
         },
         {
-          icon: '📧',
-          title: '9. Technical Support & Official Contact',
-          desc: 'For any inquiry or technical assistance, contact Sorouh Al Ezz Modern Trading at:\ninfo@sorouhalezz.com',
+          icon: '🌟',
+          title: '9. Complete Standalone Lifetime Edition & General Inquiries',
+          desc: 'KeepTavo is engineered as a self-contained, ready-to-use offline application that runs independently on your device with zero external servers or recurring fees. Includes this built-in audio/text guide (🔊) and self-repair tools.\nGeneral Inquiries: info@sorouhalezz.com',
         },
       ];
 
@@ -150,7 +150,7 @@ export function SpeakerGuideButton() {
             {isAr ? 'دليل المستخدم الشامل وجميع الإمكانيات 🔊' : 'Complete User Guide & All Features 🔊'}
           </p>
           <p className="text-[10px] text-muted truncate">
-            {isAr ? 'اكتشف كل المميزات، سعة التخزين، النقل، وبريد التواصل' : 'Explore all features, storage, transfers & support email'}
+            {isAr ? 'اكتشف كل المميزات، سعة التخزين، النقل، والاستفسارات' : 'Explore all features, storage, transfers & inquiries'}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white">
