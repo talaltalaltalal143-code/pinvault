@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Category, SavedItem } from '@/lib/types';
 import {
-  categoryDisplayName,
+  cleanSubjectName,
+  extractPublisher,
   googleSearchUrl,
   mapsUrl,
   platformIcon,
@@ -33,7 +34,6 @@ function formatSavedDate(ts: number, lang: 'en' | 'ar'): string {
     return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM' : 'en-GB', {
       day: 'numeric',
       month: 'short',
-      year: 'numeric',
     }).format(new Date(ts));
   } catch {
     return '';
@@ -59,7 +59,7 @@ function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label
   const sizeText = formatByteSize(item.fileBlob?.size || item.audioBlob?.size);
 
   if (item.audioBlob || type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|webm)$/.test(name)) {
-    return { icon: '🎙️', label: lang === 'ar' ? 'ملف صوتي' : 'Audio', sizeText };
+    return { icon: '🎙️', label: lang === 'ar' ? 'صوتي' : 'Audio', sizeText };
   }
   if (type.startsWith('video/') || /\.(mp4|mov|avi|mkv)$/.test(name)) {
     return { icon: '🎬', label: lang === 'ar' ? 'فيديو' : 'Video', sizeText };
@@ -77,17 +77,17 @@ function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label
     return { icon: '📗', label: 'Excel', sizeText };
   }
   if (/\.(ppt|pptx)$/.test(name) || type.includes('powerpoint') || type.includes('presentation')) {
-    return { icon: '📙', label: 'PowerPoint', sizeText };
+    return { icon: '📙', label: 'PPT', sizeText };
   }
   if (/\.(zip|rar|7z)$/.test(name)) {
-    return { icon: '🗜️', label: lang === 'ar' ? 'ملف مضغوط' : 'Archive', sizeText };
+    return { icon: '🗜️', label: 'ZIP', sizeText };
   }
   if (item.fileBlob) {
     const ext = name.split('.').pop()?.toUpperCase();
-    return { icon: '📄', label: ext || (lang === 'ar' ? 'مستند' : 'File'), sizeText };
+    return { icon: '📄', label: ext || (lang === 'ar' ? 'ملف' : 'File'), sizeText };
   }
   if (item.mapUrl) {
-    return { icon: '🗺️', label: lang === 'ar' ? 'موقع خريطة' : 'Location', sizeText: '' };
+    return { icon: '🗺️', label: lang === 'ar' ? 'خريطة' : 'Map', sizeText: '' };
   }
   if (item.url) {
     return { icon: '🔗', label: lang === 'ar' ? 'رابط' : 'Link', sizeText: '' };
@@ -95,7 +95,7 @@ function getFileBadge(item: SavedItem, lang: 'en' | 'ar'): { icon: string; label
   return { icon: '📝', label: lang === 'ar' ? 'ملاحظة' : 'Note', sizeText: '' };
 }
 
-function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveItem, onSetReminder }: Props) {
+function ItemCard({ item, categories, onDelete, onTogglePin, onMoveItem, onSetReminder }: Props) {
   const { t, lang } = useI18n();
   const isAr = lang === 'ar';
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
@@ -105,14 +105,21 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
   const [statusNote, setStatusNote] = useState('');
   const [showMoveMenu, setShowMoveMenu] = useState(false);
   const [showReminderMenu, setShowReminderMenu] = useState(false);
+  const [showMapInput, setShowMapInput] = useState(false);
+  const [placeInput, setPlaceInput] = useState('');
   const [customDateTime, setCustomDateTime] = useState('');
   const [allCats, setAllCats] = useState<Category[]>(categories || []);
   const [localReminder, setLocalReminder] = useState<number | undefined>(item.reminderAt);
+  const [localTitle, setLocalTitle] = useState<string>(item.title || '');
   const [movedOut, setMovedOut] = useState(false);
 
   useEffect(() => {
     setLocalReminder(item.reminderAt);
   }, [item.reminderAt]);
+
+  useEffect(() => {
+    setLocalTitle(item.title || '');
+  }, [item.title]);
 
   useEffect(() => {
     if (categories && categories.length > 0) {
@@ -123,7 +130,15 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
   }, [categories]);
 
   const platform = useMemo(() => (item.url ? detectPlatform(item.url) : 'web'), [item.url]);
-  const title = item.title || (isAr ? 'بدون اسم' : 'Untitled');
+  const publisher = useMemo(() => extractPublisher(item.url), [item.url]);
+  const title = useMemo(() => {
+    const raw = localTitle.trim();
+    if (!raw || /^(instagram\.com|tiktok\.com|youtube\.com|snapchat\.com|facebook\.com)$/i.test(raw)) {
+      return publisher || raw || (isAr ? 'بدون اسم' : 'Untitled');
+    }
+    return raw;
+  }, [localTitle, publisher, isAr]);
+
   const badge = useMemo(() => getFileBadge(item, lang), [item, lang]);
   const dateText = useMemo(() => formatSavedDate(item.createdAt, lang), [item.createdAt, lang]);
 
@@ -251,15 +266,35 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
       await putItem({ ...item, reminderAt: ts });
     }
     flashNote(
-      ts
-        ? isAr
-          ? '⏰ تم ضبط التذكير بنجاح'
-          : '⏰ Reminder set'
-        : isAr
-          ? 'تم إلغاء التذكير'
-          : 'Reminder cleared',
+      ts ? (isAr ? '⏰ تم ضبط التذكير بنجاح' : '⏰ Reminder set') : isAr ? 'تم إلغاء التذكير' : 'Reminder cleared',
       3000
     );
+  };
+
+  const searchSubject = [title, item.caption].filter(Boolean).join(' ');
+
+  const handleOpenMapPin = () => {
+    if (item.mapUrl) {
+      window.open(mapsUrl(item.mapUrl, searchSubject), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const clean = cleanSubjectName(searchSubject);
+    if (clean && clean.length >= 2) {
+      window.open(mapsUrl(undefined, clean), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setShowMapInput((v) => !v);
+    setShowMoveMenu(false);
+    setShowReminderMenu(false);
+  };
+
+  const savePlaceAndOpenMap = async () => {
+    const name = placeInput.trim();
+    if (name.length < 2) return;
+    setLocalTitle(name);
+    setShowMapInput(false);
+    await putItem({ ...item, title: name });
+    window.open(mapsUrl(undefined, name), '_blank', 'noopener,noreferrer');
   };
 
   const remoteThumb = useMemo(() => thumbnailForUrl(item.url), [item.url]);
@@ -280,7 +315,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
   }, [remoteThumb]);
 
   const openGoogleSearch = () => {
-    window.open(googleSearchUrl(item.title || ''), '_blank', 'noopener,noreferrer');
+    window.open(googleSearchUrl(searchSubject), '_blank', 'noopener,noreferrer');
   };
 
   const openAudio = () => {
@@ -300,108 +335,104 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
 
   if (movedOut) return null;
 
-  const showThumb =
-    thumbUrl || (item.thumbUrl ?? (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined)));
+  const validThumb =
+    thumbUrl || (tikTokThumb || (remoteThumb && !remoteThumb.includes('oembed') ? remoteThumb : undefined));
 
   return (
-    <div className={`card-3d rounded-2xl overflow-hidden ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
-      {showThumb && (
-        <div className="relative h-28 bg-soft">
-          <img
-            src={showThumb}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="lazy"
-            decoding="async"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <span className="absolute bottom-2 start-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-            {platformIcon(platform)} {category ? categoryDisplayName(category, lang) : ''}
-          </span>
-        </div>
-      )}
-      <div className="p-3">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-800">
-              <span>{badge.icon}</span>
-              <span>{badge.label}</span>
-            </span>
-            {badge.sizeText && (
-              <span
-                className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800"
-                dir="ltr"
-              >
-                {badge.sizeText}
+    <div className={`card-3d rounded-xl overflow-hidden ${item.pinned ? 'ring-2 ring-amber-400' : ''}`}>
+      <div className="p-2.5">
+        <div className="flex items-start gap-2.5">
+          {validThumb && (
+            <img
+              src={validThumb}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-xl object-cover bg-soft border border-line"
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          )}
+
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-1 mb-1">
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                <span>{badge.icon}</span>
+                <span>{badge.label}</span>
               </span>
-            )}
-            {localReminder && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-purple-50 border border-purple-200 px-2 py-0.5 text-[10px] font-bold text-purple-800">
-                ⏰ {formatReminderTime(localReminder, lang)}
-              </span>
+              {badge.sizeText && (
+                <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" dir="ltr">
+                  {badge.sizeText}
+                </span>
+              )}
+              {publisher && (
+                <span className="rounded-md bg-pink-50 border border-pink-200 px-1.5 py-0.5 text-[10px] font-bold text-pink-800" dir="ltr">
+                  {platformIcon(platform)} {publisher}
+                </span>
+              )}
+              {localReminder && (
+                <span className="rounded-md bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                  ⏰ {formatReminderTime(localReminder, lang)}
+                </span>
+              )}
+              {dateText && <span className="ms-auto text-[10px] text-faint">{dateText}</span>}
+            </div>
+
+            <div className="flex items-start justify-between gap-1.5">
+              <h3 className="text-[13px] font-bold text-main leading-snug line-clamp-1 flex-1">{title}</h3>
+              <div className="flex items-center gap-1 shrink-0">
+                {onTogglePin && (
+                  <button
+                    type="button"
+                    onClick={() => onTogglePin(item)}
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      item.pinned ? 'bg-amber-400 text-slate-950' : 'bg-soft2 text-muted'
+                    }`}
+                  >
+                    ⭐
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleSpeak}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main'
+                  }`}
+                >
+                  {speaking ? '⏹' : '🔊'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
+                  onBlur={() => setConfirming(false)}
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                    confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
+                  }`}
+                >
+                  {confirming ? '✓' : '🗑'}
+                </button>
+              </div>
+            </div>
+
+            {item.caption && <p className="mt-0.5 text-[11px] text-muted line-clamp-1">{item.caption}</p>}
+            {item.phones.length > 0 && (
+              <p className="mt-0.5 text-[10px] text-sky-600 font-medium" dir="ltr">
+                📞 {item.phones.join(' · ')}
+              </p>
             )}
           </div>
-          {dateText && <span className="text-[10px] font-medium text-faint">📅 {dateText}</span>}
         </div>
 
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-bold text-main leading-snug line-clamp-2 flex-1">{title}</h3>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onTogglePin && (
-              <button
-                type="button"
-                onClick={() => onTogglePin(item)}
-                title={isAr ? 'تثبيت في المفضلة' : 'Pin to top'}
-                className={`rounded-full px-2 py-0.5 text-xs font-bold transition-colors ${
-                  item.pinned ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-soft2 text-muted'
-                }`}
-              >
-                ⭐
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={toggleSpeak}
-              title={isAr ? 'استمع للمحتوى' : 'Listen'}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                speaking ? 'bg-blue-600 text-white animate-pulse' : 'bg-soft2 text-main hover:bg-blue-100'
-              }`}
-            >
-              {speaking ? (isAr ? '⏹ إيقاف' : '⏹ Stop') : isAr ? '🔊 استمع' : '🔊 Listen'}
-            </button>
-            <button
-              type="button"
-              onClick={() => (confirming ? onDelete(item.id) : setConfirming(true))}
-              onBlur={() => setConfirming(false)}
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold transition-colors ${
-                confirming ? 'bg-red-600 text-white' : 'bg-soft2 text-muted'
-              }`}
-            >
-              {confirming ? '✓' : '🗑'}
-            </button>
-          </div>
-        </div>
-
-        {item.caption && <p className="mt-0.5 text-xs text-muted line-clamp-2">{item.caption}</p>}
-
-        {item.phones.length > 0 && (
-          <p className="mt-1 text-[11px] text-sky-600 font-medium" dir="ltr">
-            📞 {item.phones.join(' · ')}
-          </p>
-        )}
-
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-2 pt-1.5 border-t border-line/60 flex flex-wrap gap-1">
           {(item.mapUrl || item.categoryId === 'cat-food' || item.categoryId === 'cat-services') && (
-            <a
-              href={mapsUrl(item.mapUrl, item.title)}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+            <button
+              type="button"
+              onClick={handleOpenMapPin}
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
             >
-              <span>🚗</span> {t('takeMeThere')}
-            </a>
+              <span>📍</span> {t('takeMeThere')}
+            </button>
           )}
 
           {item.whatsapp && (
@@ -409,7 +440,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
               href={whatsappUrl(item.whatsapp)}
               target="_blank"
               rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
             >
               <span>💬</span> {t('whatsapp')}
             </a>
@@ -420,7 +451,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
               href={item.url}
               target="_blank"
               rel="noreferrer noopener"
-              className="btn-primary flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
             >
               <span>{platformIcon(platform)}</span> {t('openLink')}
             </a>
@@ -430,9 +461,9 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
             <button
               type="button"
               onClick={openAttachedFile}
-              className="btn-primary flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
             >
-              <span>{badge.icon}</span> {t('viewFile')} ({badge.label})
+              <span>{badge.icon}</span> {t('viewFile')}
             </button>
           )}
 
@@ -440,18 +471,18 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
             <button
               type="button"
               onClick={openAudio}
-              className="btn-primary flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+              className="btn-primary flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold"
             >
-              <span>{playing ? '⏸️' : '▶️'}</span> {playing ? '…' : t('playVoice')}
+              <span>{playing ? '⏸️' : '▶️'}</span> {t('playVoice')}
             </button>
           )}
 
           <button
             type="button"
             onClick={shareSingleItem}
-            className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 active:scale-95 transition-transform"
+            className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-700"
           >
-            <span>📤</span> {isAr ? 'إرسال الملف' : 'Send Item'}
+            <span>📤</span> {isAr ? 'إرسال' : 'Send'}
           </button>
 
           <button
@@ -459,8 +490,9 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
             onClick={() => {
               setShowMoveMenu((v) => !v);
               setShowReminderMenu(false);
+              setShowMapInput(false);
             }}
-            className="flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 active:scale-95 transition-transform"
+            className="flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[10px] font-bold text-amber-800"
           >
             <span>📁</span> {isAr ? 'نقل' : 'Move'}
           </button>
@@ -470,34 +502,54 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
             onClick={() => {
               setShowReminderMenu((v) => !v);
               setShowMoveMenu(false);
+              setShowMapInput(false);
             }}
-            className={`flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-bold active:scale-95 transition-transform ${
-              localReminder
-                ? 'bg-purple-600 border-purple-600 text-white'
-                : 'bg-purple-50 border-purple-200 text-purple-800'
+            className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${
+              localReminder ? 'bg-purple-600 border-purple-600 text-white' : 'bg-purple-50 border-purple-200 text-purple-800'
             }`}
           >
             <span>⏰</span> {isAr ? 'تذكير' : 'Remind'}
           </button>
 
-          {item.title && (
+          {cleanSubjectName(searchSubject) && (
             <button
               type="button"
               onClick={openGoogleSearch}
-              className="flex items-center gap-1 rounded-full bg-soft border border-line px-2.5 py-1.5 text-[11px] font-semibold text-body"
+              className="flex items-center gap-1 rounded-full bg-soft border border-line px-2 py-1 text-[10px] font-semibold text-body"
             >
               <span>🔍</span> {t('searchGoogle')}
             </button>
           )}
         </div>
 
-        {/* قائمة نقل العنصر إلى قسم آخر */}
+        {/* مربع تحديد اسم المطعم/المكان لإسقاط الدبوس على الخريطة */}
+        {showMapInput && (
+          <div className="mt-2 rounded-xl bg-soft border border-sky-300 p-2 space-y-1.5">
+            <p className="text-[10px] font-bold text-main">
+              {isAr ? '📍 اكتب اسم المطعم أو العيادة لوضع الدبوس على الخريطة:' : '📍 Enter restaurant or clinic name to drop a map pin:'}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <input
+                value={placeInput}
+                onChange={(e) => setPlaceInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && savePlaceAndOpenMap()}
+                placeholder={isAr ? 'مثال: مطعم روزنة مسقط' : 'e.g. Rozna Restaurant Muscat'}
+                autoFocus
+                className="flex-1 rounded-lg bg-card border border-line px-2.5 py-1.5 text-[11px] text-main"
+              />
+              <button type="button" onClick={savePlaceAndOpenMap} className="btn-gold rounded-lg px-3 py-1.5 text-[10px] font-bold">
+                {isAr ? 'افتح الخريطة' : 'Open Map'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {showMoveMenu && (
-          <div className="mt-2.5 rounded-2xl bg-soft border border-amber-300 p-2.5 space-y-1.5">
-            <p className="text-[11px] font-bold text-main">
+          <div className="mt-2 rounded-xl bg-soft border border-amber-300 p-2 space-y-1.5">
+            <p className="text-[10px] font-bold text-main">
               {isAr ? '📁 اختر القسم الجديد لنقل العنصر إليه:' : '📁 Move item to folder:'}
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {allCats
                 .filter((c) => c.id !== item.categoryId)
                 .map((c) => (
@@ -505,7 +557,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
                     key={c.id}
                     type="button"
                     onClick={() => handleMove(c)}
-                    className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main hover:border-amber-400"
+                    className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main hover:border-amber-400"
                   >
                     {c.icon} {isAr ? c.nameAr : c.nameEn}
                   </button>
@@ -514,50 +566,49 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
           </div>
         )}
 
-        {/* قائمة ضبط التذكير الذكي */}
         {showReminderMenu && (
-          <div className="mt-2.5 rounded-2xl bg-soft border border-purple-300 p-2.5 space-y-2">
-            <p className="text-[11px] font-bold text-main">
+          <div className="mt-2 rounded-xl bg-soft border border-purple-300 p-2 space-y-1.5">
+            <p className="text-[10px] font-bold text-main">
               {isAr ? '⏰ متى تريد أن يذكّرك التطبيق؟' : '⏰ When should KeepTavo remind you?'}
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
                 onClick={() => applyReminder(Date.now() + 60 * 60 * 1000)}
-                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
               >
-                {isAr ? 'بعد ساعة' : 'In 1 hour'}
+                {isAr ? 'بعد ساعة' : 'In 1h'}
               </button>
               <button
                 type="button"
                 onClick={() => applyReminder(Date.now() + 3 * 60 * 60 * 1000)}
-                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
               >
-                {isAr ? 'بعد 3 ساعات' : 'In 3 hours'}
+                {isAr ? 'بعد 3 ساعات' : 'In 3h'}
               </button>
               <button
                 type="button"
                 onClick={() => applyReminder(Date.now() + 24 * 60 * 60 * 1000)}
-                className="rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] font-semibold text-main"
+                className="rounded-lg bg-card border border-line px-2 py-1 text-[10px] font-semibold text-main"
               >
-                {isAr ? 'غداً نفس الوقت' : 'Tomorrow'}
+                {isAr ? 'غداً' : 'Tomorrow'}
               </button>
               {localReminder && (
                 <button
                   type="button"
                   onClick={() => applyReminder(undefined)}
-                  className="rounded-xl bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-600"
+                  className="rounded-lg bg-red-50 border border-red-200 px-2 py-1 text-[10px] font-bold text-red-600"
                 >
-                  {isAr ? 'إلغاء التذكير' : 'Clear'}
+                  {isAr ? 'إلغاء' : 'Clear'}
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-1.5 pt-1">
+            <div className="flex items-center gap-1 pt-0.5">
               <input
                 type="datetime-local"
                 value={customDateTime}
                 onChange={(e) => setCustomDateTime(e.target.value)}
-                className="flex-1 rounded-xl bg-card border border-line px-2.5 py-1.5 text-[11px] text-main"
+                className="flex-1 rounded-lg bg-card border border-line px-2 py-1 text-[10px] text-main"
                 dir="ltr"
               />
               <button
@@ -567,7 +618,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
                   const ts = new Date(customDateTime).getTime();
                   if (!isNaN(ts) && ts > Date.now()) applyReminder(ts);
                 }}
-                className="btn-gold rounded-xl px-3 py-1.5 text-[11px] font-bold disabled:opacity-40"
+                className="btn-gold rounded-lg px-2.5 py-1 text-[10px] font-bold disabled:opacity-40"
               >
                 {isAr ? 'ضبط' : 'Set'}
               </button>
@@ -576,7 +627,7 @@ function ItemCard({ item, category, categories, onDelete, onTogglePin, onMoveIte
         )}
 
         {statusNote && (
-          <p className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-bold text-emerald-800">
+          <p className="mt-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
             {statusNote}
           </p>
         )}
