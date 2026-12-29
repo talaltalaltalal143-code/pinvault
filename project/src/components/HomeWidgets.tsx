@@ -13,46 +13,51 @@ export function SpeakerGuideButton() {
         {
           icon: '🏆',
           title: 'إمكانيات KeepTavo الكبيرة (4 تطبيقات في تطبيق واحد للأبد)',
-          desc: 'KeepTavo هو منظم ملفاتك وروابطك الذكي — بدون إنترنت — بدون اشتراكات. تشتريه مرة واحدة فقط وتمتلكه للأبد:\n• خزنة ملفات ضخمة: حفظ ملفات Word و Excel و PowerPoint و PDF والصور والفيديوهات (حتى 256MB للملف).\n• استوديو صوتي متكامل: تسجيل محاضرات وملاحظات صوتية طويلة (حتى ساعتين) + الاستماع لأي بطاقة والبحث بالصوت بدون إنترنت.\n• تبادل ذكي بين الأجهزة: إرسال ملف واحد أو مجلد كامل بكل محتوياته بين الكمبيوتر والهاتف أو لزملائك.\n• خصوصية وأمان 100%: بياناتك في جهازك فقط، قفل المجلدات برقم سري (🔒)، تذكيرات بالمواعيد (⏰)، وخريطة مباشرة للمطاعم والعيادات (📍).',
+          desc: 'KeepTavo هو منظم ملفاتك وروابطك الذكي — بدون إنترنت — بدون اشتراكات. تشتريه مرة واحدة فقط وتمتلكه للأبد:\n• سعة تخزين مفتوحة مدى الحياة: التطبيق لا يفرض حداً إجمالياً لعدد ملفاتك؛ بل يستخدم مساحة ذاكرة جهازك الحرة (يتسع لآلاف الملفات وعشرات الآلاف من الروابط)، مع إمكانية إرفاق ملفات كبيرة يصل حجم الملف الواحد منها إلى 256MB.\n• استوديو صوتي متكامل: تسجيل محاضرات وملاحظات صوتية طويلة (حتى ساعتين للتسجيل) + الاستماع لأي بطاقة والبحث بالصوت بدون إنترنت.\n• تبادل ذكي بين الأجهزة: إرسال ملف واحد أو مجلد كامل بكل محتوياته بين الكمبيوتر والهاتف أو لزملائك.\n• خصوصية وأمان 100%: بياناتك في جهازك فقط، قفل المجلدات برقم سري (🔒)، تذكيرات بالمواعيد (⏰)، وخريطة مباشرة للمطاعم والعيادات (📍).',
+        },
+        {
+          icon: '💾',
+          title: '1. ماذا تعني 256MB؟ وهل تكفي للاستخدام مدى الحياة؟',
+          desc: '• 256MB هو الحد الأقصى لحجم (الملف الواحد فقط) الذي ترفقه في المرة الواحدة (مثل كتاب PDF ضخم أو فيديو طويل)، وذلك لضمان سرعة التطبيق الفائقة وعدم بطء الجهاز.\n• أما السعة الإجمالية للتطبيق فهي مفتوحة وتعتمد على ذاكرة هاتفك أو كمبيوترك الحرة (مثلاً 50GB أو 128GB)، وتكفي لآلاف الملفات والروابط مدى الحياة.\n• يمكنك متابعة المساحة المستخدمة في أي وقت من (⚙️ ضبط ← 💾 المساحة المستخدمة). وإذا كان لديك ملف ضخم أكبر من 256MB، احفظ رابطه السحابي في التطبيق دون استهلاك ذاكرة جهازك.',
         },
         {
           icon: '📱',
-          title: '1. ترخيص لجهاز واحد واستقلالية البيانات',
-          desc: '• يُثبَّت التطبيق ويعمل على جهاز واحد فقط (هاتف، كمبيوتر، لابتوب، أو iPad)، وتُحفظ جميع بياناته داخل ذلك الجهاز حصراً لحماية خصوصيتك؛ لذا تختلف الروابط والملفات من جهاز لآخر.\n• يناسب جميع الأعمار: الطلاب والباحثين، الموظفين، الأسر، كبار السن والصغار (مع زر أ+ لتكبير الخط والوضع الليلي 🌙).',
+          title: '2. ترخيص لجهاز واحد واستقلالية البيانات',
+          desc: '• يُثبَّت التطبيق ويعمل على جهاز واحد فقط (هاتف، كمبيوتر، لابتوب، أو جهاز لوحي)، وتُحفظ جميع بياناته داخل ذلك الجهاز حصراً لحماية خصوصيتك؛ لذا تختلف الروابط والملفات من جهاز لآخر.\n• يناسب جميع الأعمار: الطلاب والباحثين، الموظفين، الأسر، كبار السن والصغار (مع زر أ+ لتكبير الخط والوضع الليلي 🌙).',
         },
         {
           icon: '➕',
-          title: '2. حفظ أي ملف أو رابط أو محاضرة (＋ إضافة)',
-          desc: '• اضغط الزر الذهبي (＋ إضافة) لحفظ أي ملف أو رابط أو تسجيل محاضرة صوتية.\n• 📍 نصيحة الخريطة: عند حفظ رابط مطعم أو عيادة (من إنستجرام أو تيك توك أو سناب)، اكتب اسمه بوضوح في خانة الاسم (مثلاً: مطعم الشيف العماني) ليضع خرائط جوجل الدبوس الأحمر على موقعه بدقة 100%.\n• كما يمكنك الحفظ مباشرة من زر (مشاركة) داخل يوتيوب وتيك توك والمتصفح دون نسخ ولصق.',
+          title: '3. حفظ أي ملف أو رابط أو محاضرة (＋ إضافة)',
+          desc: '• اضغط الزر الذهبي (＋ إضافة) لحفظ المستندات والصور والفيديو، أو لصق روابط، أو تسجيل محاضرة صوتية.\n• 📍 نصيحة الخريطة: عند حفظ رابط مطعم أو عيادة، اكتب اسم المطعم أو العيادة المحددة بوضوح في خانة الاسم ليضع تطبيق الخرائط الدبوس على موقعه بدقة 100%.\n• كما يمكنك الحفظ مباشرة من زر (مشاركة) داخل التطبيقات والمتصفحات دون نسخ ولصق.',
         },
         {
           icon: '🔒',
-          title: '3. قفل المجلدات برقم سري وتثبيت الأولويات (🔒 و ⭐)',
+          title: '4. قفل المجلدات برقم سري وتثبيت الأولويات (🔒 و ⭐)',
           desc: '• قفل المجلد (🔓 / 🔒): اضغط أيقونة القفل أسفل بطاقة أي قسم لتعيين رقم سري (4 أرقام)، ولإلغاء القفل اضغط القفل الأحمر (🔒) وأدخل الرقم السري.\n• التثبيت في الأعلى (⭐): اضغط النجمة على أي مجلد أو ملف ليصعد فوراً إلى أعلى الشاشة الرئيسية.',
         },
         {
           icon: '⏰',
-          title: '4. نقل الملفات بين الأقسام والتذكير بالمواعيد (📁 و ⏰)',
+          title: '5. نقل الملفات بين الأقسام والتذكير بالمواعيد (📁 و ⏰)',
           desc: '• نقل العنصر (📁 نقل): اضغط زر (نقل) داخل أي بطاقة واختر القسم الجديد لينتقل الملف أو الرابط فوراً دون إعادة رفعه.\n• التذكير الذكي (⏰ تذكير): اضغط زر (تذكير) داخل أي بطاقة وحدد الوقت والتاريخ ليصلك تنبيه في الموعد المحدد.',
         },
         {
           icon: '📤',
-          title: '5. إرسال واستلام ملف واحد بين الكمبيوتر والهاتف أو مع زملائك',
-          desc: '• في الجهاز المُرسِل (كمبيوتر أو هاتف): اضغط (📤 إرسال) داخل بطاقة الملف (Word, PDF, صورة, فيديو) وأرسله عبر واتساب أو الإيميل أو البلوتوث.\n• في الجهاز المُستقبِل (هاتفك الآخر أو هاتف زميلك): احفظ الملف الواصل، افتح تطبيق KeepTavo، اضغط (＋ إضافة ← 📎 إرفاق ملف) واختر الملف لحفظه في القسم الذي تريده.',
+          title: '6. إرسال واستلام ملف واحد بين الكمبيوتر والهاتف أو مع زملائك',
+          desc: '• في الجهاز المُرسِل (كمبيوتر أو هاتف): اضغط (📤 إرسال) داخل بطاقة الملف وأرسله عبر تطبيقات المراسلة أو البريد الإلكتروني أو البلوتوث.\n• في الجهاز المُستقبِل (هاتفك الآخر أو هاتف زميلك): احفظ الملف الواصل، افتح تطبيق KeepTavo، اضغط (＋ إضافة ← 📎 إرفاق ملف) واختر الملف لحفظه في القسم الذي تريده.',
         },
         {
           icon: '📦',
-          title: '6. إرسال واستلام قسم/مجلد كامل بكل محتوياته دفعة واحدة',
-          desc: '• في الجهاز المُرسِل: اضغط (📤 إرسال) أسفل بطاقة القسم (أو من داخل القسم) وأرسله عبر واتساب أو الإيميل.\n• في الجهاز المُستقبِل (من كمبيوتر أو جهاز آخر): افتح KeepTavo واضغط المربع الأخضر (📥 استلام قسم أو مجلد) واختر الملف المستلم؛ فيُضاف القسم كاملاً بكل ملفاته وروابطه وصوتياته بضغطة واحدة.',
+          title: '7. إرسال واستلام قسم/مجلد كامل بكل محتوياته دفعة واحدة',
+          desc: '• في الجهاز المُرسِل: اضغط (📤 إرسال) أسفل بطاقة القسم (أو من داخل القسم) وأرسله عبر تطبيقات المراسلة أو البريد الإلكتروني.\n• في الجهاز المُستقبِل (من كمبيوتر أو جهاز آخر): افتح KeepTavo واضغط المربع الأخضر (📥 استلام قسم أو مجلد) واختر الملف المستلم؛ فيُضاف القسم كاملاً بكل ملفاته وروابطه وصوتياته بضغطة واحدة.',
         },
         {
           icon: '📲',
-          title: '7. نقل جميع أقسامك بالكامل بين الكمبيوتر والهاتف أو عند تغيير الجهاز',
+          title: '8. نقل جميع أقسامك بالكامل بين الكمبيوتر والهاتف أو عند تغيير الجهاز',
           desc: '• لنقل كل أقسامك دفعة واحدة: من الجهاز الأول اضغط (⚙️ ضبط ← 💾 حفظ نسخة احتياطية كاملة)، أرسل الملف إلى جهازك الثاني، ثم من الجهاز الثاني اضغط (⚙️ ضبط ← ♻️ استعادة نسخة احتياطية) واختر الملف.\n• عند شراء جهاز جديد نهائياً: استخدم (⚙️ ضبط ← 🔁 ترحيل الترخيص) للحصول على رمز لمرة واحدة (KT-TX) ينقل رخصتك مجاناً.',
         },
         {
           icon: '📧',
-          title: '8. الدعم الفني والتواصل الرسمي',
+          title: '9. الدعم الفني والتواصل الرسمي',
           desc: 'لأي استفسار أو مساعدة تقنية، يسعدنا تواصلكم مع فريق شركة صروح العز للتجارة الحديثة عبر البريد الإلكتروني الرسمي:\ninfo@sorouhalezz.com',
         },
       ]
@@ -60,46 +65,51 @@ export function SpeakerGuideButton() {
         {
           icon: '🏆',
           title: 'KeepTavo Power Features (4 Apps in 1 Forever)',
-          desc: 'Smart File & Link Organizer — Offline — No Subscriptions. Buy once and own forever:\n• Massive File Vault: Save Word, Excel, PowerPoint, PDF, Images & Videos (up to 256MB per file).\n• Complete Voice Studio: Record long lectures (up to 2 hours) + offline voice search & audio playback.\n• Smart Device Exchange: Send a single file or an entire folder with all its contents between PC & phone or to colleagues.\n• 100% Privacy & Security: Data stays on your device only, folder PIN lock (🔒), reminders (⏰), and direct map pins (📍).',
+          desc: 'Smart File & Link Organizer — Offline — No Subscriptions. Buy once and own forever:\n• Unlimited Lifetime Storage: KeepTavo imposes no total cap on the number of items; it uses your device’s free storage (enough for thousands of files and tens of thousands of links), supporting up to 256MB per single file.\n• Complete Voice Studio: Record long lectures (up to 2 hours per recording) + offline voice search & audio playback.\n• Smart Device Exchange: Send a single file or an entire folder with all its contents between PC & phone or to colleagues.\n• 100% Privacy & Security: Data stays on your device only, folder PIN lock (🔒), reminders (⏰), and direct map pins (📍).',
+        },
+        {
+          icon: '💾',
+          title: '1. What Does 256MB Mean? Is It Enough for Lifetime Use?',
+          desc: '• 256MB is the maximum size for a (single attached file) at one time (such as a large PDF book or long video), keeping the app ultra-fast and responsive.\n• Total app capacity is unlimited and depends only on your device’s free storage (e.g., 50GB or 128GB), easily holding thousands of files and links forever.\n• Track your space anytime in (⚙️ Settings → 💾 Storage Used). For huge files over 256MB, simply save their cloud link without using device storage.',
         },
         {
           icon: '📱',
-          title: '1. Single-Device License & Data Independence',
-          desc: '• KeepTavo installs and runs on one device only (phone, PC, laptop, or iPad). All data is stored strictly on that device for privacy, so saved items differ across devices.\n• Built for everyone: Students, researchers, employees, families, seniors, and kids (with A+ Large Text & Dark Mode 🌙).',
+          title: '2. Single-Device License & Data Independence',
+          desc: '• KeepTavo installs and runs on one device only (phone, PC, laptop, or tablet). All data is stored strictly on that device for privacy, so saved items differ across devices.\n• Built for everyone: Students, researchers, employees, families, seniors, and kids (with A+ Large Text & Dark Mode 🌙).',
         },
         {
           icon: '➕',
-          title: '2. Save Any File, Link or Lecture (＋ Add)',
-          desc: '• Tap the gold (＋ Add) button to save files, links, or record up to 2-hour voice lectures.\n• 📍 Map Pin Tip: When saving a restaurant or clinic link, enter its clear name in the Title field (e.g. Al Chef Al Omani) so Google Maps drops a red pin accurately.\n• You can also save directly from the Share menu in YouTube, TikTok & browsers.',
+          title: '3. Save Any File, Link or Lecture (＋ Add)',
+          desc: '• Tap the gold (＋ Add) button to save documents, images, videos, links, or record up to 2-hour voice lectures.\n• 📍 Map Pin Tip: When saving a restaurant or clinic link, enter the specific restaurant or clinic name clearly in the Title field so the maps app drops a pin accurately.\n• You can also save directly from the Share menu in other apps & browsers.',
         },
         {
           icon: '🔒',
-          title: '3. Folder PIN Lock & Priority Pinning (🔒 & ⭐)',
+          title: '4. Folder PIN Lock & Priority Pinning (🔒 & ⭐)',
           desc: '• Lock Folder (🔓 / 🔒): Tap the lock icon at the bottom of any folder card to set a 4-digit PIN; tap the red lock (🔒) and enter your PIN to unlock.\n• Pin to Top (⭐): Tap the star on any folder or item card to pin it at the top of the home screen.',
         },
         {
           icon: '⏰',
-          title: '4. Move Items & Smart Reminders (📁 & ⏰)',
+          title: '5. Move Items & Smart Reminders (📁 & ⏰)',
           desc: '• Move Item (📁 Move): Tap Move on any card and pick another folder to transfer it instantly.\n• Smart Reminder (⏰ Remind): Tap Remind on any card to schedule an alert.',
         },
         {
           icon: '📤',
-          title: '5. Send & Receive a Single File Between PC & Phone or Colleagues',
-          desc: '• Sending device (PC or phone): Tap (📤 Send) on the file card (Word, PDF, Image, Video) and send via WhatsApp, email, or Bluetooth.\n• Receiving device (your other device or colleague’s phone): Save the received file, open KeepTavo, tap (＋ Add → 📎 Attach File), and pick the file.',
+          title: '6. Send & Receive a Single File Between PC & Phone or Colleagues',
+          desc: '• Sending device (PC or phone): Tap (📤 Send) on the file card and send via messaging apps, email, or Bluetooth.\n• Receiving device (your other device or colleague’s phone): Save the received file, open KeepTavo, tap (＋ Add → 📎 Attach File), and pick the file.',
         },
         {
           icon: '📦',
-          title: '6. Send & Receive an Entire Folder with All Contents at Once',
-          desc: '• Sending device: Tap (📤 Send) on the folder card and send via WhatsApp or email.\n• Receiving device (from PC or another device): Open KeepTavo, tap the green (📥 Receive Folder) card, and select the file to import the entire folder in one tap.',
+          title: '7. Send & Receive an Entire Folder with All Contents at Once',
+          desc: '• Sending device: Tap (📤 Send) on the folder card and send via messaging apps or email.\n• Receiving device (from PC or another device): Open KeepTavo, tap the green (📥 Receive Folder) card, and select the file to import the entire folder in one tap.',
         },
         {
           icon: '📲',
-          title: '7. Move All Data Between PC & Mobile or Switch Devices',
+          title: '8. Move All Data Between PC & Mobile or Switch Devices',
           desc: '• To copy all folders at once: tap (⚙️ Settings → 💾 Save Full Backup), send the file to your other device, then tap (⚙️ Settings → ♻️ Restore Backup).\n• When replacing your device permanently: use (⚙️ Settings → 🔁 Transfer License) to get a one-time token (KT-TX) free of charge.',
         },
         {
           icon: '📧',
-          title: '8. Technical Support & Official Contact',
+          title: '9. Technical Support & Official Contact',
           desc: 'For any inquiry or technical assistance, contact Sorouh Al Ezz Modern Trading at:\ninfo@sorouhalezz.com',
         },
       ];
@@ -140,7 +150,7 @@ export function SpeakerGuideButton() {
             {isAr ? 'دليل المستخدم الشامل وجميع الإمكانيات 🔊' : 'Complete User Guide & All Features 🔊'}
           </p>
           <p className="text-[10px] text-muted truncate">
-            {isAr ? 'اكتشف كل المميزات، النقل بين الأجهزة، وبريد التواصل' : 'Explore all features, device transfers & support email'}
+            {isAr ? 'اكتشف كل المميزات، سعة التخزين، النقل، وبريد التواصل' : 'Explore all features, storage, transfers & support email'}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white">
