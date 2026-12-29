@@ -193,12 +193,12 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
           <span className="text-faint">›</span>
         </button>
 
-        {/* بطاقة التواصل السريعة */}
+        {/* بطاقة الاستفسارات العامة */}
         <div className="card-3d rounded-2xl p-3.5 text-center">
-          <p className="text-xs font-bold text-main">
-            {isAr ? 'شركة صروح العز للتجارة الحديثة' : 'Sorouh Al Ezz Modern Trading'}
+          <p className="text-[11px] font-bold text-muted">
+            {isAr ? '📧 للاستفسارات العامة:' : '📧 General Inquiries:'}
           </p>
-          <p className="mt-1 text-[11px] text-sky-700 font-mono font-bold" dir="ltr">
+          <p className="mt-1 text-xs text-sky-700 font-mono font-bold" dir="ltr">
             info@sorouhalezz.com
           </p>
         </div>
