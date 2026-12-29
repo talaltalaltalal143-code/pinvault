@@ -24,6 +24,7 @@ export interface ItemDraft {
 
 export default function AddItemModal({ categories, defaultCategoryId, initialText, onClose, onSave }: Props) {
   const { t, lang } = useI18n();
+  const isAr = lang === 'ar';
   const [text, setText] = useState(initialText || '');
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(defaultCategoryId || '');
@@ -155,9 +156,15 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          placeholder={isAr ? 'مثال: مطعم الشيف العماني مسقط' : 'e.g. Al Chef Al Omani Restaurant Muscat'}
           dir="auto"
           className="mt-1 w-full rounded-2xl bg-soft border-2 border-line px-4 py-3 text-sm text-main placeholder:text-faint outline-none focus:border-sky-500"
         />
+        <p className="mt-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-[11px] text-amber-900 leading-relaxed">
+          {isAr
+            ? '💡 نصيحة: عند حفظ رابط مطعم أو عيادة، اكتب اسمه بوضوح هنا (مثلاً: مطعم الشيف العماني) ليضع خرائط جوجل الدبوس الأحمر على موقعه بدقة 100%.'
+            : '💡 Tip: When saving a restaurant or clinic link, enter its clear name here (e.g. Al Chef Al Omani) so Google Maps drops a red pin on its exact location.'}
+        </p>
 
         <label className="mt-3 block text-xs font-semibold text-muted">{t('category')}</label>
         <div className="mt-1.5 grid grid-cols-3 gap-1.5">
