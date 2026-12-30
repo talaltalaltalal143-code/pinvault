@@ -14,6 +14,15 @@ interface Props {
   onImportPack: () => void;
 }
 
+async function hashPin(pin: string, catId: string): Promise<string> {
+  const salt = `KT-VAULT-2026::${catId}::`;
+  const data = new TextEncoder().encode(salt + pin);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export default function CategoryGrid({
   categories,
   counts,
@@ -49,6 +58,8 @@ export default function CategoryGrid({
   } | null>(null);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState(0);
 
   const savePins = (next: Record<string, string>) => {
     setPins(next);
@@ -69,8 +80,13 @@ export default function CategoryGrid({
     setPinDialog({ cat, mode });
   };
 
-  const handlePinConfirm = () => {
+  const handlePinConfirm = async () => {
     if (!pinDialog) return;
+    if (Date.now() < lockoutUntil) {
+      setPinError(isAr ? '⏳ تم الإيقاف مؤقتاً لحماية المجلد، انتظر 30 ثانية' : '⏳ Temporarily locked for security, wait 30s');
+      return;
+    }
+
     const clean = pinInput.trim();
     if (clean.length < 4) {
       setPinError(isAr ? 'أدخل 4 أرقام على الأقل' : 'Enter at least 4 digits');
@@ -78,18 +94,37 @@ export default function CategoryGrid({
     }
 
     const { cat, mode } = pinDialog;
+    const hashed = await hashPin(clean, cat.id);
+
     if (mode === 'set') {
-      savePins({ ...pins, [cat.id]: clean });
+      savePins({ ...pins, [cat.id]: `sha256:${hashed}` });
       setPinDialog(null);
       return;
     }
 
-    if (clean !== pins[cat.id]) {
-      setPinError(isAr ? '❌ الرقم السري غير صحيح' : '❌ Incorrect PIN');
+    const stored = pins[cat.id] || '';
+    const isMatch = stored.startsWith('sha256:') ? stored === `sha256:${hashed}` : stored === clean;
+
+    if (!isMatch) {
+      const nextAttempts = failedAttempts + 1;
+      setFailedAttempts(nextAttempts);
+      if (nextAttempts >= 5) {
+        setLockoutUntil(Date.now() + 30000);
+        setFailedAttempts(0);
+        setPinError(isAr ? '🛡️ محاولات متعددة خاطئة — تم تأمين القفل لـ 30 ثانية' : '🛡️ Too many attempts — locked for 30s');
+      } else {
+        setPinError(isAr ? '❌ الرقم السري غير صحيح' : '❌ Incorrect PIN');
+      }
       setPinInput('');
       return;
     }
 
+    // ترقية التشفير تلقائياً إلى SHA-256 إذا كان محفوظاً بالصيغة القديمة
+    if (!stored.startsWith('sha256:')) {
+      savePins({ ...pins, [cat.id]: `sha256:${hashed}` });
+    }
+
+    setFailedAttempts(0);
     if (mode === 'unlock') {
       setPinDialog(null);
       onOpen(cat.id);
@@ -124,15 +159,12 @@ export default function CategoryGrid({
               }`}
               style={{ background: `linear-gradient(150deg, #ffffff, ${cat.color}14)` }}
             >
-              {/* زر النجمة في الزاوية العلوية */}
               <button
                 type="button"
                 onClick={() => togglePinCat(cat.id)}
                 title={isAr ? 'تثبيت القسم في الأعلى' : 'Pin folder to top'}
                 className={`absolute top-2.5 end-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all active:scale-90 ${
-                  isPinned
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
-                    : 'bg-soft2/90 text-muted hover:bg-amber-100'
+                  isPinned ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-soft2/90 text-muted hover:bg-amber-100'
                 }`}
               >
                 ⭐
@@ -159,25 +191,18 @@ export default function CategoryGrid({
                   {isAr ? cat.nameAr : cat.nameEn}
                 </p>
                 <p className="mt-0.5 text-xs text-faint">
-                  {isLocked
-                    ? isAr
-                      ? '🔒 محمي برقم سري'
-                      : '🔒 PIN Protected'
-                    : `${counts[cat.id] || 0} ${t('items')}`}
+                  {isLocked ? (isAr ? '🔒 محمي بتشفير PIN' : '🔒 Encrypted PIN') : `${counts[cat.id] || 0} ${t('items')}`}
                 </p>
               </button>
 
-              {/* شريط الأزرار السفلي: قفل + إرسال + حذف */}
               <div className="mt-2.5 pt-2 border-t border-line/60 flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => openPinDialog(cat, isLocked ? 'remove' : 'set')}
                   className={`flex items-center justify-center rounded-xl border py-1.5 px-2 text-[11px] font-bold active:scale-95 transition-transform ${
-                    isLocked
-                      ? 'bg-rose-600 border-rose-600 text-white'
-                      : 'bg-soft2 border-line text-main'
+                    isLocked ? 'bg-rose-600 border-rose-600 text-white' : 'bg-soft2 border-line text-main'
                   }`}
-                  title={isAr ? 'قفل برقم سري' : 'PIN Lock'}
+                  title={isAr ? 'قفل برقم سري مشفر' : 'Encrypted PIN Lock'}
                 >
                   {isLocked ? '🔒' : '🔓'}
                 </button>
@@ -206,13 +231,11 @@ export default function CategoryGrid({
                   }}
                   onBlur={() => setConfirmId(null)}
                   className={`flex-1 flex items-center justify-center gap-0.5 rounded-xl border py-1.5 px-1 text-[10px] font-bold active:scale-95 transition-colors ${
-                    isConfirming
-                      ? 'bg-red-600 border-red-600 text-white'
-                      : 'bg-red-50/70 border-red-200 text-red-600'
+                    isConfirming ? 'bg-red-600 border-red-600 text-white' : 'bg-red-50/70 border-red-200 text-red-600'
                   }`}
                 >
                   <span>{isConfirming ? '✓' : '🗑'}</span>
-                  <span>{isConfirming ? (isAr ? 'تأكيد' : 'Sure?') : (isAr ? 'حذف' : 'Del')}</span>
+                  <span>{isConfirming ? (isAr ? 'تأكيد' : 'Sure?') : isAr ? 'حذف' : 'Del'}</span>
                 </button>
               </div>
             </div>
@@ -226,13 +249,9 @@ export default function CategoryGrid({
         >
           <div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-xl text-main shadow-sm">＋</div>
-            <p className="mt-2 text-sm font-bold text-main leading-snug">
-              {isAr ? 'قسم جديد' : 'New Folder'}
-            </p>
+            <p className="mt-2 text-sm font-bold text-main leading-snug">{isAr ? 'قسم جديد' : 'New Folder'}</p>
           </div>
-          <p className="mt-2 text-[11px] text-faint">
-            {isAr ? 'أنشئ تصنيفك الخاص' : 'Create custom folder'}
-          </p>
+          <p className="mt-2 text-[11px] text-faint">{isAr ? 'أنشئ تصنيفك الخاص' : 'Create custom folder'}</p>
         </button>
 
         <button
@@ -243,16 +262,15 @@ export default function CategoryGrid({
           <div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-lg text-white shadow-sm">📥</div>
             <p className="mt-2 text-sm font-bold text-emerald-800 leading-snug">
-              {isAr ? 'استلام قسم' : 'Receive Folder'}
+              {isAr ? 'استلام قسم أو مجلد' : 'Receive Folder'}
             </p>
           </div>
           <p className="mt-2 text-[11px] text-emerald-700/80">
-            {isAr ? 'ملف مُرسل من صديق' : 'From friend / WhatsApp'}
+            {isAr ? 'من كمبيوتر أو جهاز آخر' : 'From PC or another device'}
           </p>
         </button>
       </div>
 
-      {/* نافذة الرقم السري المدمجة */}
       {pinDialog && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
           <div className="w-full max-w-xs rounded-3xl bg-card border border-line p-6 text-center shadow-2xl animate-slide-up">
@@ -275,8 +293,8 @@ export default function CategoryGrid({
             <p className="mt-1 text-xs text-muted">
               {pinDialog.mode === 'set'
                 ? isAr
-                  ? 'اختر رقماً سرياً (4 أرقام) لحماية هذا المجلد'
-                  : 'Choose a 4-digit PIN to protect this folder'
+                  ? 'اختر رقماً سرياً (4 أرقام على الأقل) لحماية هذا المجلد'
+                  : 'Choose a 4+ digit PIN to protect this folder'
                 : isAr
                   ? 'أدخل الرقم السري للمتابعة'
                   : 'Enter folder PIN to continue'}
@@ -308,11 +326,7 @@ export default function CategoryGrid({
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
-              <button
-                type="button"
-                onClick={handlePinConfirm}
-                className="btn-gold flex-1 rounded-2xl py-2.5 text-xs font-bold shadow-sm"
-              >
+              <button type="button" onClick={handlePinConfirm} className="btn-gold flex-1 rounded-2xl py-2.5 text-xs font-bold shadow-sm">
                 {pinDialog.mode === 'set'
                   ? isAr
                     ? 'تأكيد القفل'
