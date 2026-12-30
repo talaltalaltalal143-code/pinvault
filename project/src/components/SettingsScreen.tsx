@@ -50,6 +50,29 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
     setTimeout(() => setBackupMsg(''), 3000);
   };
 
+  const shareBackupToCloud = async () => {
+    const payload = await exportBackup();
+    const filename = `keeptavo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const file = new File([blob], filename, { type: 'application/json' });
+
+    if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: isAr ? 'نسخة احتياطية KeepTavo' : 'KeepTavo Backup',
+          text: isAr ? 'احفظ هذا الملف في السحابة الخاصة بك أو بريدك الإلكتروني' : 'Save this backup file to your cloud storage or email',
+        });
+        setBackupMsg(isAr ? '✓ تمت مشاركة النسخة الاحتياطية بنجاح' : '✓ Backup shared successfully');
+        setTimeout(() => setBackupMsg(''), 3000);
+        return;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
+    }
+    await saveBackup();
+  };
+
   const restore = async (file: File | null) => {
     if (!file) return;
     try {
@@ -156,7 +179,7 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
           )}
         </div>
 
-        {/* Maintenance */}
+        {/* Maintenance & Cloud Backup */}
         <div className="card-3d rounded-2xl p-3.5 space-y-2.5">
           <button
             onClick={() => {
@@ -167,6 +190,9 @@ export default function SettingsScreen({ license, onBack, onLanguageChange, onRe
             className="w-full rounded-2xl bg-soft border border-line py-3 text-[13px] font-semibold text-main"
           >
             🔄 {repairDone ? `✓ ${t('repairDone')}` : t('refreshRepair')}
+          </button>
+          <button onClick={shareBackupToCloud} className="btn-primary w-full rounded-2xl py-3 text-[13px] font-bold">
+            ☁️ {isAr ? 'حفظ في السحابة أو البريد' : 'Save to Cloud or Email'}
           </button>
           <button onClick={saveBackup} className="w-full rounded-2xl bg-soft border border-line py-3 text-[13px] font-semibold text-main">
             💾 {t('saveBackup')}
