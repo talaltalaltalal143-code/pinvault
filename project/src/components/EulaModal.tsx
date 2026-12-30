@@ -14,7 +14,7 @@ export default function EulaModal({ onAccept }: Props) {
     ? [
         {
           title: '1. الملكية الفكرية والاستقلالية التجارية:',
-          body: 'تطبيق KeepTavo منتج برمجي مستقل بالكامل وغير تابع أو مدعوم من Google أو Meta أو TikTok أو Snapchat أو WhatsApp أو أي منصة خارجية، وتخضع الروابط المحفوظة لشروط منصاتها الأصلية.',
+          body: 'تطبيق KeepTavo منتج برمجي مستقل بالكامل، وغير تابع أو مدعوم أو مرتبط بأي منصة تواصل اجتماعي أو محرك بحث أو مزود خدمات خارجي، وتخضع الروابط المحفوظة لشروط وأحكام منصاتها الأصلية.',
         },
         {
           title: '2. نطاق الترخيص (جهاز واحد واستقلالية البيانات):',
@@ -39,8 +39,8 @@ export default function EulaModal({ onAccept }: Props) {
       ]
     : [
         {
-          title: '1. Intellectual Property & Independence:',
-          body: 'KeepTavo is an independent software product not affiliated with or endorsed by Google, Meta, TikTok, Snapchat, WhatsApp, or any third-party platform. Saved links remain subject to their original platforms’ terms.',
+          title: '1. Intellectual Property & Commercial Independence:',
+          body: 'KeepTavo is a completely independent software product and is not affiliated with, endorsed by, or connected to any third-party social media platform, search engine, or external service provider. Saved links remain subject to their original platforms’ terms.',
         },
         {
           title: '2. License Scope (Single Device & Local Storage):',
@@ -68,7 +68,7 @@ export default function EulaModal({ onAccept }: Props) {
     if (!agreed) return;
     try {
       localStorage.setItem('kt-eula-accepted-at', new Date().toISOString());
-      localStorage.setItem('kt-eula-version', '2.1');
+      localStorage.setItem('kt-eula-version', '2.2');
     } catch {}
     onAccept();
   };
