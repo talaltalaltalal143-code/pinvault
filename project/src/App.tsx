@@ -30,7 +30,7 @@ import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
 import SettingsScreen from '@/components/SettingsScreen';
 import AppOverlays from '@/components/AppOverlays';
 import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
-
+import TemplatesModal from '@/components/TemplatesModal';
 type Screen = 'home' | 'category' | 'settings';
 type Boot = 'loading' | 'activation' | 'eula' | 'ready';
 
@@ -60,6 +60,7 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [addPrefill, setAddPrefill] = useState<string>('');
   const [showNewCat, setShowNewCat] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
   const [exited, setExited] = useState(false);
@@ -596,12 +597,37 @@ export default function App() {
                   </button>
 
                   <button
-                    onClick={() => setScreen('settings')}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-soft2 border border-line py-1.5 px-2 text-[11px] font-bold text-main active:scale-95 transition-transform"
-                  >
-                    <span>⚙️</span>
-                    <span>{lang === 'ar' ? 'ضبط' : 'Settings'}</span>
-                  </button>
+              type="button"
+              onClick={() => setShowTemplates(true)}
+              className="btn-primary fixed bottom-5 start-4 z-30 flex items-center gap-1.5 rounded-full px-3.5 py-3 text-sm font-bold shadow-xl"
+              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              <span className="text-lg leading-none">🎁</span>
+              <span className="text-xs">{lang === 'ar' ? 'قوالب جاهزة' : 'Templates'}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setAddPrefill('');
+                setShowAdd(true);
+              }}
+              className="btn-gold fixed bottom-5 end-4 z-30 flex items-center gap-1.5 rounded-full px-4 py-3.5 text-base font-bold shadow-xl"
+              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              <span className="text-xl leading-none">＋</span>
+              <span className="text-xs">{lang === 'ar' ? 'إضافة' : 'Add'}</span>
+            </button>
+          </>
+        )}
+
+        {showTemplates && (
+          <TemplatesModal
+            onClose={() => setShowTemplates(false)}
+            onImported={() => {
+              reloadItems();
+            }}
+          />
+        )}
 
                   <button
                     onClick={() => {
