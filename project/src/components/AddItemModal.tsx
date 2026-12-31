@@ -9,6 +9,7 @@ interface Props {
   categories: Category[];
   defaultCategoryId?: string;
   initialText?: string;
+  isPro?: boolean;
   onClose: () => void;
   onSave: (draft: ItemDraft) => void;
 }
@@ -22,7 +23,14 @@ export interface ItemDraft {
   audioBlob?: Blob;
 }
 
-export default function AddItemModal({ categories, defaultCategoryId, initialText, onClose, onSave }: Props) {
+export default function AddItemModal({
+  categories,
+  defaultCategoryId,
+  initialText,
+  isPro = true,
+  onClose,
+  onSave,
+}: Props) {
   const { t, lang } = useI18n();
   const isAr = lang === 'ar';
   const [text, setText] = useState(initialText || '');
@@ -47,7 +55,13 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
   }, [suggestedId]);
 
   const parsed = extract(text);
-  const detectedType: ItemType = audioBlob ? 'voice' : file ? 'file' : parsed.url || parsed.mapUrl || parsed.phones.length ? 'link' : 'note';
+  const detectedType: ItemType = audioBlob
+    ? 'voice'
+    : file
+      ? 'file'
+      : parsed.url || parsed.mapUrl || parsed.phones.length
+        ? 'link'
+        : 'note';
 
   const onPickFile = async (f: File | null) => {
     if (!f) return;
@@ -75,9 +89,19 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
       return;
     }
     try {
-      recorderRef.current = await startVoiceRecorder(120 * 60 * 1000);
+      const maxDurationMs = isPro ? 120 * 60 * 1000 : 60 * 1000;
+      recorderRef.current = await startVoiceRecorder(maxDurationMs);
       setAudioBlob(null);
       setRecording(true);
+      if (!isPro) {
+        setTimeout(async () => {
+          if (recorderRef.current) {
+            setRecording(false);
+            const blob = await recorderRef.current.stop();
+            if (blob) setAudioBlob(blob);
+          }
+        }, 60 * 1000);
+      }
     } catch {
       setError(t('micDenied'));
     }
@@ -106,7 +130,10 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
       <header className="sticky top-0 z-10 bg-app border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
         <div className="mx-auto max-w-md flex items-center justify-between">
           <h2 className="text-base font-bold text-main">➕ {t('addTitle')}</h2>
-          <button onClick={onClose} className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body">
+          <button
+            onClick={onClose}
+            className="rounded-full bg-soft2 border border-line px-3.5 py-2 text-xs font-bold text-body"
+          >
             ✕ {t('cancel')}
           </button>
         </div>
@@ -184,14 +211,20 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
                 }`}
               >
                 <span className="text-lg leading-none">{c.icon}</span>
-                <span className={`text-[10px] font-semibold leading-tight line-clamp-2 ${selected ? 'text-sky-700' : 'text-body'}`}>
+                <span
+                  className={`text-[10px] font-semibold leading-tight line-clamp-2 ${selected ? 'text-sky-700' : 'text-body'}`}
+                >
                   {categoryDisplayName(c, lang)}
                 </span>
                 {isSuggested && (
-                  <span className="absolute -top-1.5 end-1 rounded-full bg-sky-500 px-1.5 py-px text-[8px] font-bold text-white">✨</span>
+                  <span className="absolute -top-1.5 end-1 rounded-full bg-sky-500 px-1.5 py-px text-[8px] font-bold text-white">
+                    ✨
+                  </span>
                 )}
                 {selected && (
-                  <span className="absolute -top-1.5 end-1 rounded-full bg-sky-500 px-1.5 py-px text-[8px] font-bold text-white">✓</span>
+                  <span className="absolute -top-1.5 end-1 rounded-full bg-sky-500 px-1.5 py-px text-[8px] font-bold text-white">
+                    ✓
+                  </span>
                 )}
               </button>
             );
@@ -214,7 +247,9 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
           {file ? `✓ ${file.name} (${formatSize(file.size)})` : `📎 ${t('attachFile')}`}
         </button>
         {tooLarge && (
-          <p className="mt-2 rounded-2xl bg-amber-50 border border-amber-500/40 p-2.5 text-xs text-amber-700 leading-relaxed">⚠️ {t('fileTooLarge')}</p>
+          <p className="mt-2 rounded-2xl bg-amber-50 border border-amber-500/40 p-2.5 text-xs text-amber-700 leading-relaxed">
+            ⚠️ {t('fileTooLarge')}
+          </p>
         )}
 
         <button
@@ -227,13 +262,24 @@ export default function AddItemModal({ categories, defaultCategoryId, initialTex
                 : 'border-line text-muted'
           }`}
         >
-          {recording ? `⏹️ ${t('stopRecording')}` : audioBlob ? `✓ ${t('voiceRecorded')}` : `🎙️ ${t('recordVoice')}`}
+          {recording
+            ? `⏹️ ${t('stopRecording')}`
+            : audioBlob
+              ? `✓ ${t('voiceRecorded')}`
+              : isPro
+                ? `🎙️ ${t('recordVoice')}`
+                : isAr
+                  ? '🎙️ تسجيل صوتي تجريبي (دقيقة واحدة مجاناً)'
+                  : '🎙️ Trial Voice Recording (1 min free)'}
         </button>
 
         {error && <p className="mt-2 text-xs text-red-600 text-center">{error}</p>}
 
         <div className="mt-4 flex gap-2.5">
-          <button onClick={onClose} className="flex-1 rounded-2xl bg-soft2 border border-line py-3 text-sm font-semibold text-body">
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-2xl bg-soft2 border border-line py-3 text-sm font-semibold text-body"
+          >
             {t('cancel')}
           </button>
           <button onClick={save} className="btn-gold flex-1 rounded-2xl py-3 text-sm font-bold">
