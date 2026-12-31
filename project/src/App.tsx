@@ -29,8 +29,9 @@ import ItemCard from '@/components/ItemCard';
 import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
 import SettingsScreen from '@/components/SettingsScreen';
 import AppOverlays from '@/components/AppOverlays';
-import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
 import TemplatesModal from '@/components/TemplatesModal';
+import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
+
 type Screen = 'home' | 'category' | 'settings';
 type Boot = 'loading' | 'activation' | 'eula' | 'ready';
 
@@ -61,6 +62,7 @@ export default function App() {
   const [addPrefill, setAddPrefill] = useState<string>('');
   const [showNewCat, setShowNewCat] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [toast, setToast] = useState('');
   const [quotaError, setQuotaError] = useState(false);
   const [exited, setExited] = useState(false);
@@ -79,9 +81,26 @@ export default function App() {
     localStorage.getItem('pv-theme') === 'dark' ? 'dark' : 'light'
   );
 
+  const isPro = Boolean(license);
   const dir: 'ltr' | 'rtl' = lang === 'ar' ? 'rtl' : 'ltr';
   const t = useCallback((key: string) => tr(lang, key), [lang]);
   const i18n = useMemo(() => ({ lang, dir, t }), [lang, dir, t]);
+
+  const canUseTrial = useCallback(
+    (action: 'save' | 'cat' | 'send' | 'receive', consume = true): boolean => {
+      if (isPro) return true;
+      const key = `kt-trial-${action}`;
+      if (localStorage.getItem(key) === '1') {
+        setShowUpgradeModal(true);
+        return false;
+      }
+      if (consume) {
+        localStorage.setItem(key, '1');
+      }
+      return true;
+    },
+    [isPro]
+  );
 
   useEffect(() => {
     document.documentElement.style.fontSize = largeText ? '118%' : '100%';
@@ -110,11 +129,6 @@ export default function App() {
         setLicense(rec);
       }
 
-      const lic = await getLicense();
-      if (!lic) {
-        setBoot('activation');
-        return;
-      }
       const fresh = await getSettings();
       if (!fresh.eulaAccepted) {
         setBoot('eula');
@@ -122,7 +136,7 @@ export default function App() {
       }
       await reloadItems();
       setBoot('ready');
-    })().catch(() => setBoot('activation'));
+    })().catch(() => setBoot('eula'));
   }, [reloadItems]);
 
   useEffect(() => {
@@ -192,6 +206,7 @@ export default function App() {
   }, [lang, dir]);
 
   const handleSave = (draft: ItemDraft) => {
+    if (!canUseTrial('save', true)) return;
     const parsed = extract(draft.text);
     const urlRegex = new RegExp('https?://\\S+', 'g');
     const cleanCaption = draft.text.replace(urlRegex, '').trim() || undefined;
@@ -233,7 +248,6 @@ export default function App() {
       else showNotice('⚠️ ' + tr(lang, 'saveFailed'), 3000);
     });
   };
-
   const handleTogglePin = useCallback(async (target: SavedItem) => {
     const updated: SavedItem = { ...target, pinned: !target.pinned };
     setItems((prev) => prev.map((i) => (i.id === target.id ? updated : i)));
@@ -294,6 +308,7 @@ export default function App() {
 
   const sharePack = async (cat: Category) => {
     if (packing) return;
+    if (!canUseTrial('send', true)) return;
     setPacking(true);
     showNotice(lang === 'ar' ? '⏳ جارٍ تجهيز القسم وملفاته...' : '⏳ Preparing folder & media...', 2000);
     try {
@@ -348,8 +363,8 @@ export default function App() {
     const shareTitle = `KeepTavo — ${readyPack.catName}`;
     const shareText =
       lang === 'ar'
-        ? `مجلد "${readyPack.catName}" من تطبيق KeepTavo (${readyPack.count} عنصر)`
-        : `KeepTavo Folder "${readyPack.catName}" (${readyPack.count} items)`;
+        ? `📁 أرسلت لك مجلد "${readyPack.catName}" (${readyPack.count} عنصر) عبر تطبيق KeepTavo — منظم ملفاتك وروابطك الذكي بدون إنترنت. افتحه الآن: ${window.location.origin}`
+        : `📁 Sent you folder "${readyPack.catName}" (${readyPack.count} items) via KeepTavo — Offline File & Link Organizer. Open it now: ${window.location.origin}`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -380,8 +395,8 @@ export default function App() {
     a.click();
     showNotice(
       lang === 'ar'
-        ? '✅ تم تنزيل ملف القسم! أرفقه الآن في واتساب أو أي تطبيق تواصل'
-        : '✅ Folder file downloaded! Attach it in WhatsApp or any app',
+        ? '✅ تم تنزيل ملف القسم! أرفقه الآن في تطبيقات المراسلة أو البريد'
+        : '✅ Folder file downloaded! Attach it in messaging or email',
       4500
     );
   };
@@ -390,6 +405,7 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (!canUseTrial('receive', true)) return;
     try {
       showNotice(lang === 'ar' ? '⏳ جارٍ استلام القسم والملفات...' : '⏳ Receiving folder & media...', 4000);
       const pack = JSON.parse(await file.text());
@@ -415,7 +431,7 @@ export default function App() {
           id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           categoryId: newCatId,
           type: raw.type || (audioBlob ? 'voice' : fileBlob ? 'file' : 'link'),
-          title: raw.title || 'عنصر مستلم',
+          title: raw.title || (lang === 'ar' ? 'عنصر مستلم' : 'Received Item'),
           url: raw.url,
           caption: raw.caption,
           phones: Array.isArray(raw.phones) ? raw.phones : [],
@@ -433,172 +449,287 @@ export default function App() {
       }
       await reloadItems();
       showNotice(
-        lang === 'ar'
-          ? `✅ تم استلام قسم "${newCat.nameAr}" بكل ملفاته (${pack.items.length} عنصر)`
-          : `✅ Received "${newCat.nameEn}" (${pack.items.length} items)`,
-        4000
+        lang === 'ar' ? `✅ تم استلام قسم "${newCat.nameAr}" بنجاح!` : `✅ Received "${newCat.nameEn}"!`,
+        3500
       );
     } catch {
-      showNotice(lang === 'ar' ? '⚠️ تعذر قراءة الملف' : '⚠️ Failed to read folder file', 3500);
+      showNotice(lang === 'ar' ? '⚠️ تعذر استلام الملف' : '⚠️ Could not import file', 3500);
     }
   };
 
-  const toggleTheme = async () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    document.documentElement.classList.toggle('dark', next === 'dark');
-    localStorage.setItem('pv-theme', next);
-    const s = await getSettings();
-    await saveSettings({ ...s, theme: next });
-  };
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const it of items) {
+      map[it.categoryId] = (map[it.categoryId] || 0) + 1;
+    }
+    return map;
+  }, [items]);
 
-  useEffect(() => {
-    if (localStorage.getItem('pv-theme') === 'dark') document.documentElement.classList.add('dark');
-  }, []);
-
-  const pinnedItems = useMemo(() => items.filter((i) => i.pinned), [items]);
-  const filtered = useMemo(() => {
-    if (!query.trim()) return items;
-    const q = query.toLowerCase();
-    return items.filter(
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const sorted = [...items].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.createdAt - a.createdAt);
+    if (!q) return sorted;
+    return sorted.filter(
       (i) =>
-        i.title?.toLowerCase().includes(q) ||
-        i.caption?.toLowerCase().includes(q) ||
-        i.url?.toLowerCase().includes(q) ||
+        i.title.toLowerCase().includes(q) ||
+        (i.caption && i.caption.toLowerCase().includes(q)) ||
         i.phones.some((p) => p.includes(q))
     );
   }, [items, query]);
 
-  const counts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const i of items) map[i.categoryId] = (map[i.categoryId] || 0) + 1;
-    return map;
-  }, [items]);
+  const openCat = useMemo(
+    () => (openCategoryId ? categories.find((c) => c.id === openCategoryId) : undefined),
+    [openCategoryId, categories]
+  );
 
-  const openCat = categories.find((c) => c.id === openCategoryId);
-  const openCategory = (id: string) => {
-    sessionStorage.setItem('kt-open-cat', id);
-    setOpenCategoryId(id);
-    setScreen('category');
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('pv-theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
   };
 
-  if (boot === 'loading') return <div className="min-h-dvh bg-app" />;
-
-  if (boot === 'activation') {
-    return (
-      <I18nContext.Provider value={i18n}>
-        <ActivationScreen
-          prefillKey={readLicenseParam()}
-          onToggleLang={toggleLang}
-          onActivated={async () => {
-            const rec = await getLicense();
-            setLicense(rec || null);
-            const s = await getSettings();
-            if (s.eulaAccepted) {
-              await reloadItems();
-              setBoot('ready');
-            } else {
-              setBoot('eula');
-            }
-          }}
-        />
-      </I18nContext.Provider>
-    );
-  }
-
-  if (boot === 'eula') {
-    return (
-      <I18nContext.Provider value={i18n}>
-        <div className="fixed inset-0 z-[9999] bg-app overflow-y-auto">
-          <EulaModal onAccept={acceptEula} />
-        </div>
-      </I18nContext.Provider>
-    );
-  }
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
 
   if (exited) {
     return (
-      <I18nContext.Provider value={i18n}>
-        <div className="min-h-dvh flex flex-col items-center justify-center bg-app px-6 text-center">
-          <img src="/icon.png.jpeg" alt="KeepTavo" className="w-20 h-20 rounded-2xl object-cover shadow-lg mb-4" />
-          <h2 className="text-lg font-bold text-main">
-            {lang === 'ar' ? 'تم حفظ جميع بياناتك بأمان' : 'All your data is safely saved'}
-          </h2>
-          <p className="mt-1.5 text-xs text-muted">
-            {lang === 'ar' ? 'يمكنك إغلاق هذه الصفحة الآن بأمان.' : 'You can safely close this window now.'}
-          </p>
-          <button onClick={() => setExited(false)} className="btn-gold mt-6 rounded-2xl px-6 py-3 text-sm font-bold shadow-md">
-            {lang === 'ar' ? 'العودة إلى التطبيق' : 'Back to App'}
-          </button>
-        </div>
-      </I18nContext.Provider>
+      <div className="min-h-dvh bg-app flex flex-col items-center justify-center p-6 text-center">
+        <div className="text-5xl">🔒</div>
+        <h2 className="mt-4 text-lg font-bold text-main">
+          {lang === 'ar' ? 'تم إغلاق الجلسة بأمان' : 'Session Closed Safely'}
+        </h2>
+        <button
+          onClick={() => setExited(false)}
+          className="btn-gold mt-5 rounded-2xl px-6 py-3 text-sm font-bold"
+        >
+          {lang === 'ar' ? 'فتح التطبيق مجدداً' : 'Reopen KeepTavo'}
+        </button>
+      </div>
     );
   }
 
   return (
     <I18nContext.Provider value={i18n}>
-      <div className="min-h-dvh bg-app">
-        <input
-          ref={importPackRef}
-          type="file"
-          accept=".json,.txt,application/json,text/plain"
-          className="hidden"
-          onChange={handleImportPackFile}
-        />
+      <div dir={dir} className="min-h-dvh bg-app text-main">
+        {boot === 'loading' && (
+          <div className="min-h-dvh flex items-center justify-center">
+            <div className="text-3xl animate-pulse">🗂️</div>
+          </div>
+        )}
 
-        {screen === 'settings' && license && (
+        {boot === 'activation' && (
+          <ActivationScreen
+            onActivated={async (rec) => {
+              setLicense(rec);
+              const fresh = await getSettings();
+              if (!fresh.eulaAccepted) setBoot('eula');
+              else {
+                await reloadItems();
+                setBoot('ready');
+              }
+            }}
+          />
+        )}
+
+        {boot === 'eula' && <EulaModal onAccept={acceptEula} />}
+
+        {boot === 'ready' && screen === 'settings' && (
           <SettingsScreen
-            license={license}
-            onBack={() => setScreen(openCategoryId ? 'category' : 'home')}
+            license={
+              license || {
+                key: lang === 'ar' ? 'وضع التجربة المجانية' : 'Free Trial Mode',
+                fingerprint: 'TRIAL-DEVICE-LOCAL',
+                activatedAt: Date.now(),
+                via: 'key',
+              }
+            }
+            onBack={() => setScreen('home')}
             onLanguageChange={toggleLang}
-            onDeactivated={() => setBoot('activation')}
+            onDeactivated={() => {
+              setLicense(null);
+              setScreen('home');
+            }}
             onRepair={reloadItems}
             onRestore={reloadItems}
           />
         )}
 
-        {screen !== 'settings' && (
+        {boot === 'ready' && screen !== 'settings' && (
           <>
             <header className="sticky top-0 z-20 bg-app/95 backdrop-blur border-b border-line px-3.5 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
-              <div className="mx-auto max-w-md space-y-2">
+              <div className="mx-auto max-w-md">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <img src="/icon.png.jpeg" alt="KeepTavo" className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm" />
+                    {screen === 'category' && openCat && (
+                      <button
+                        onClick={() => {
+                          sessionStorage.removeItem('kt-open-cat');
+                          setOpenCategoryId(null);
+                          setScreen('home');
+                        }}
+                        className="rounded-xl bg-soft2 px-2.5 py-1.5 text-sm font-bold text-main"
+                      >
+                        ‹
+                      </button>
+                    )}
                     <div className="min-w-0">
-                      <h1 className="text-sm font-bold text-main leading-tight truncate">{tr(lang, 'appName')}</h1>
-                      <p className="truncate text-[10px] text-faint">{tr(lang, 'tagline')}</p>
+                      <h1 className="text-base font-black text-main truncate">
+                        {screen === 'category' && openCat
+                          ? `${openCat.icon} ${categoryDisplayName(openCat, lang)}`
+                          : t('appName')}
+                      </h1>
+                      {screen === 'home' && <p className="text-[10px] text-muted truncate">{t('tagline')}</p>}
                     </div>
                   </div>
-                  <button
-                    onClick={toggleLang}
-                    className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm active:scale-95 transition-transform"
-                  >
-                    {lang === 'en' ? '🌐 عربي' : '🌐 EN'}
-                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={toggleLang}
+                      className="rounded-xl bg-soft2 border border-line px-2 py-1.5 text-[11px] font-bold text-main"
+                    >
+                      {lang === 'ar' ? 'EN' : 'عربي'}
+                    </button>
+                    <button
+                      onClick={() => setLargeText((v) => !v)}
+                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-bold ${
+                        largeText ? 'bg-sky-600 border-sky-600 text-white' : 'bg-soft2 border-line text-main'
+                      }`}
+                    >
+                      {lang === 'ar' ? 'أ+' : 'A+'}
+                    </button>
+                    <button
+                      onClick={toggleTheme}
+                      className="rounded-xl bg-soft2 border border-line px-2 py-1.5 text-xs"
+                    >
+                      {theme === 'dark' ? '☀️' : '🌙'}
+                    </button>
+                    <button
+                      onClick={() => setScreen('settings')}
+                      className="rounded-xl bg-soft2 border border-line px-2 py-1.5 text-xs"
+                    >
+                      ⚙️
+                    </button>
+                    <button
+                      onClick={() => setExited(true)}
+                      className="rounded-xl bg-red-50 border border-red-200 px-2 py-1.5 text-xs text-red-600"
+                    >
+                      🚪
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5">
-                  <button
-                    onClick={() => setLargeText((v) => !v)}
-                    className={`flex-1 flex items-center justify-center gap-1 rounded-xl border py-1.5 px-2 text-[11px] font-bold active:scale-95 transition-transform ${
-                      largeText ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-soft2 border-line text-main'
-                    }`}
-                  >
-                    <span>{lang === 'ar' ? 'أ+' : 'A+'}</span>
-                    <span>{lang === 'ar' ? 'خط كبير' : 'Text'}</span>
-                  </button>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t('searchPlaceholder')}
+                    className="h-11 flex-1 rounded-2xl bg-soft border border-line px-3.5 text-xs text-main placeholder:text-faint outline-none focus:border-sky-500"
+                  />
+                  <VoiceSearchMic onResult={(txt) => setQuery(txt)} />
+                </div>
+              </div>
+            </header>
 
-                  <button
-                    onClick={toggleTheme}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-soft2 border border-line py-1.5 px-2 text-[11px] font-bold text-main active:scale-95 transition-transform"
-                  >
-                    <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
-                    <span>{theme === 'dark' ? (lang === 'ar' ? 'نهاري' : 'Light') : (lang === 'ar' ? 'ليلي' : 'Dark')}</span>
-                  </button>
+            {!isPro && (
+              <div className="mx-auto max-w-md px-3.5 pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowUpgradeModal(true)}
+                  className="w-full rounded-2xl bg-amber-50 border border-amber-300 px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-bold text-amber-950"
+                >
+                  <span className="truncate">
+                    🎁 {lang === 'ar' ? 'وضع التجربة المجانية (مرة واحدة لكل ميزة)' : 'Free One-Time Trial Mode'}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] text-white">
+                    {lang === 'ar' ? '🔓 تفعيل الكامل' : '🔓 Unlock Pro'}
+                  </span>
+                </button>
+              </div>
+            )}
 
-                  <button
+            <main className="mx-auto max-w-md p-3.5 pb-28 space-y-3">
+              {screen === 'home' && !query.trim() && (
+                <>
+                  <InstallBanner />
+                  <SpeakerGuideButton />
+                  <input
+                    ref={importPackRef}
+                    type="file"
+                    accept=".txt,.json,text/plain,application/json"
+                    className="hidden"
+                    onChange={handleImportPackFile}
+                  />
+                  <CategoryGrid
+                    categories={categories}
+                    counts={counts}
+                    onOpen={(catId) => {
+                      sessionStorage.setItem('kt-open-cat', catId);
+                      setOpenCategoryId(catId);
+                      setScreen('category');
+                    }}
+                    onSharePack={sharePack}
+                    onDeleteCategory={handleDeleteCategory}
+                    onAddCustom={() => {
+                      if (!canUseTrial('cat', false)) return;
+                      setShowNewCat(true);
+                    }}
+                    onImportPack={() => {
+                      if (!canUseTrial('receive', false)) return;
+                      importPackRef.current?.click();
+                    }}
+                  />
+                </>
+              )}
+
+              {(screen === 'category' || query.trim()) && (
+                <div className="space-y-2.5">
+                  {screen === 'category' && openCat && (
+                    <div className="flex items-center justify-between rounded-2xl bg-soft border border-line px-3 py-2">
+                      <span className="text-xs font-semibold text-muted">
+                        {items.filter((i) => i.categoryId === openCat.id).length} {t('items')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => sharePack(openCat)}
+                        className="rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white"
+                      >
+                        📤 {lang === 'ar' ? 'إرسال هذا القسم' : 'Send Folder'}
+                      </button>
+                    </div>
+                  )}
+
+                  {filteredItems
+                    .filter((i) => (query.trim() ? true : i.categoryId === openCat?.id))
+                    .map((item) => (
+                      <ItemCard
+                        key={item.id}
+                        item={item}
+                        category={openCat}
+                        categories={categories}
+                        onDelete={handleDelete}
+                        onTogglePin={handleTogglePin}
+                        onMoveItem={handleMoveItem}
+                        onSetReminder={handleSetReminder}
+                      />
+                    ))}
+
+                  {filteredItems.filter((i) => (query.trim() ? true : i.categoryId === openCat?.id)).length === 0 && (
+                    <p className="py-12 text-center text-xs text-faint">
+                      {query.trim() ? t('noResults') : t('emptyVault')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </main>
+
+            <button
               type="button"
-              onClick={() => setShowTemplates(true)}
+              onClick={() => {
+                if (!canUseTrial('cat', false)) return;
+                setShowTemplates(true);
+              }}
               className="btn-primary fixed bottom-5 start-4 z-30 flex items-center gap-1.5 rounded-full px-3.5 py-3 text-sm font-bold shadow-xl"
               style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
             >
@@ -608,176 +739,7 @@ export default function App() {
 
             <button
               onClick={() => {
-                setAddPrefill('');
-                setShowAdd(true);
-              }}
-              className="btn-gold fixed bottom-5 end-4 z-30 flex items-center gap-1.5 rounded-full px-4 py-3.5 text-base font-bold shadow-xl"
-              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-            >
-              <span className="text-xl leading-none">＋</span>
-              <span className="text-xs">{lang === 'ar' ? 'إضافة' : 'Add'}</span>
-            </button>
-          </>
-        )}
-
-        {showTemplates && (
-          <TemplatesModal
-            onClose={() => setShowTemplates(false)}
-            onImported={() => {
-              reloadItems();
-            }}
-          />
-        )}
-
-                  <button
-                    onClick={() => {
-                      try {
-                        window.close();
-                      } catch {}
-                      setExited(true);
-                    }}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-red-50 border border-red-200 py-1.5 px-2 text-[11px] font-bold text-red-600 active:scale-95 transition-transform"
-                  >
-                    <span>🚪</span>
-                    <span>{lang === 'ar' ? 'خروج' : 'Exit'}</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={tr(lang, 'searchPlaceholder')}
-                      className="w-full rounded-2xl bg-card border-2 border-line py-2.5 ps-10 pe-9 text-[13px] text-main placeholder:text-faint outline-none focus:border-sky-500 transition-colors"
-                    />
-                    <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-faint text-sm">🔍</span>
-                    {query && (
-                      <button onClick={() => setQuery('')} className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-faint px-1">
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                  <VoiceSearchMic onResult={setQuery} />
-                </div>
-              </div>
-            </header>
-
-            <main className="mx-auto max-w-md space-y-3.5 p-3.5 pb-24">
-              {screen === 'home' && (
-                <>
-                  <SpeakerGuideButton />
-                  <InstallBanner />
-
-                  {query.trim() ? (
-                    <div className="space-y-2.5">
-                      <p className="text-xs text-faint">{filtered.length} {tr(lang, 'items')}</p>
-                      {filtered.length === 0 ? (
-                        <p className="py-8 text-center text-sm text-faint">{tr(lang, 'noResults')}</p>
-                      ) : (
-                        filtered.map((item) => (
-                          <ItemCard
-                            key={item.id}
-                            item={item}
-                            category={categories.find((c) => c.id === item.categoryId)}
-                            categories={categories}
-                            onDelete={handleDelete}
-                            onTogglePin={handleTogglePin}
-                            onMoveItem={handleMoveItem}
-                            onSetReminder={handleSetReminder}
-                          />
-                        ))
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      {pinnedItems.length > 0 && (
-                        <div className="space-y-2">
-                          <p className="text-xs font-bold text-amber-600 flex items-center gap-1">
-                            <span>⭐</span> {lang === 'ar' ? 'المفضلة المثبتة' : 'Pinned Favorites'}
-                          </p>
-                          {pinnedItems.map((item) => (
-                            <ItemCard
-                              key={item.id}
-                              item={item}
-                              category={categories.find((c) => c.id === item.categoryId)}
-                              categories={categories}
-                              onDelete={handleDelete}
-                              onTogglePin={handleTogglePin}
-                              onMoveItem={handleMoveItem}
-                              onSetReminder={handleSetReminder}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      <CategoryGrid
-                        categories={categories}
-                        counts={counts}
-                        onOpen={openCategory}
-                        onSharePack={sharePack}
-                        onDeleteCategory={handleDeleteCategory}
-                        onAddCustom={() => setShowNewCat(true)}
-                        onImportPack={() => importPackRef.current?.click()}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-
-              {screen === 'category' && openCat && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <button
-                      onClick={() => {
-                        sessionStorage.removeItem('kt-open-cat');
-                        setScreen('home');
-                        setOpenCategoryId(null);
-                        setQuery('');
-                      }}
-                      className="rounded-xl bg-soft2 px-3 py-2 text-[13px] font-semibold text-main"
-                    >
-                      ‹ {tr(lang, 'back')}
-                    </button>
-
-                    <button
-                      onClick={() => sharePack(openCat)}
-                      disabled={packing}
-                      className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 transition-transform disabled:opacity-50"
-                    >
-                      {lang === 'ar' ? '📤 إرسال القسم بالكامل' : '📤 Send Full Folder'}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-2xl">{openCat.icon}</span>
-                    <h2 className="text-base font-bold text-main">{categoryDisplayName(openCat, lang)}</h2>
-                    <span className="text-xs text-faint">{counts[openCat.id] || 0} {tr(lang, 'items')}</span>
-                  </div>
-                  {items.filter((i) => i.categoryId === openCat.id).length === 0 ? (
-                    <p className="py-8 text-center text-sm text-faint">{tr(lang, 'emptyVault')}</p>
-                  ) : (
-                    items
-                      .filter((i) => i.categoryId === openCat.id)
-                      .map((item) => (
-                        <ItemCard
-                          key={item.id}
-                          item={item}
-                          category={openCat}
-                          categories={categories}
-                          onDelete={handleDelete}
-                          onTogglePin={handleTogglePin}
-                          onMoveItem={handleMoveItem}
-                          onSetReminder={handleSetReminder}
-                        />
-                      ))
-                  )}
-                </div>
-              )}
-            </main>
-
-            <button
-              onClick={() => {
+                if (!canUseTrial('save', false)) return;
                 setAddPrefill('');
                 setShowAdd(true);
               }}
@@ -796,6 +758,7 @@ export default function App() {
               categories={categories}
               defaultCategoryId={openCategoryId || undefined}
               initialText={addPrefill || undefined}
+              isPro={isPro}
               onClose={() => {
                 setShowAdd(false);
                 setAddPrefill('');
@@ -810,9 +773,41 @@ export default function App() {
             <NewCategoryModal
               onClose={() => setShowNewCat(false)}
               onCreate={async (cat) => {
+                if (!canUseTrial('cat', true)) return;
                 await addCustomCategory(cat);
                 await reloadItems();
                 setShowNewCat(false);
+              }}
+            />
+          </div>
+        )}
+
+        {showTemplates && (
+          <TemplatesModal
+            onClose={() => setShowTemplates(false)}
+            onImported={() => {
+              canUseTrial('cat', true);
+              reloadItems();
+            }}
+          />
+        )}
+
+        {showUpgradeModal && (
+          <div className="fixed inset-0 z-[10000] bg-app overflow-y-auto">
+            <div className="mx-auto max-w-md px-4 pt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowUpgradeModal(false)}
+                className="rounded-full bg-soft2 border border-line px-3.5 py-1.5 text-xs font-bold text-main"
+              >
+                ✕ {lang === 'ar' ? 'العودة للتجربة' : 'Back to Trial'}
+              </button>
+            </div>
+            <ActivationScreen
+              onActivated={(rec) => {
+                setLicense(rec);
+                setShowUpgradeModal(false);
+                showNotice(lang === 'ar' ? '🎉 تم تفعيل النسخة الكاملة للأبد!' : '🎉 Full Lifetime Version Unlocked!', 4000);
               }}
             />
           </div>
