@@ -83,7 +83,9 @@ export default function CategoryGrid({
   const handlePinConfirm = async () => {
     if (!pinDialog) return;
     if (Date.now() < lockoutUntil) {
-      setPinError(isAr ? '⏳ تم الإيقاف مؤقتاً لحماية المجلد، انتظر 30 ثانية' : '⏳ Temporarily locked for security, wait 30s');
+      setPinError(
+        isAr ? '⏳ تم الإيقاف مؤقتاً لحماية المجلد، انتظر 30 ثانية' : '⏳ Temporarily locked for security, wait 30s'
+      );
       return;
     }
 
@@ -111,7 +113,9 @@ export default function CategoryGrid({
       if (nextAttempts >= 5) {
         setLockoutUntil(Date.now() + 30000);
         setFailedAttempts(0);
-        setPinError(isAr ? '🛡️ محاولات متعددة خاطئة — تم تأمين القفل لـ 30 ثانية' : '🛡️ Too many attempts — locked for 30s');
+        setPinError(
+          isAr ? '🛡️ محاولات متعددة خاطئة — تم تأمين القفل لـ 30 ثانية' : '🛡️ Too many attempts — locked for 30s'
+        );
       } else {
         setPinError(isAr ? '❌ الرقم السري غير صحيح' : '❌ Incorrect PIN');
       }
@@ -119,7 +123,6 @@ export default function CategoryGrid({
       return;
     }
 
-    // ترقية التشفير تلقائياً إلى SHA-256 إذا كان محفوظاً بالصيغة القديمة
     if (!stored.startsWith('sha256:')) {
       savePins({ ...pins, [cat.id]: `sha256:${hashed}` });
     }
