@@ -30,6 +30,7 @@ import AddItemModal, { type ItemDraft } from '@/components/AddItemModal';
 import SettingsScreen from '@/components/SettingsScreen';
 import AppOverlays from '@/components/AppOverlays';
 import TemplatesModal from '@/components/TemplatesModal';
+import AppFooter from '@/components/AppFooter';
 import { InstallBanner, SpeakerGuideButton, VoiceSearchMic } from '@/components/HomeWidgets';
 
 type Screen = 'home' | 'category' | 'settings';
