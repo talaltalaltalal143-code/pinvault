@@ -8,7 +8,6 @@ import {
   deleteCategory,
   deleteItem,
   getCategories,
-  getLicense,
   getSettings,
   listItems,
   putItem,
@@ -681,6 +680,7 @@ export default function App() {
                       importPackRef.current?.click();
                     }}
                   />
+                  <AppFooter onOpenTerms={() => setScreen('settings')} />
                 </>
               )}
 
